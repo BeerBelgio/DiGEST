@@ -1,9 +1,29 @@
-# Activity / Generative Lab — 0.3.0
-PRIVATE / PARTIAL / NOT FINAL — 25 November 2026. Working title.
+# DiGEST — Digital Generative EcoSystem Tool
 
-Extract into a new folder. Keep 0.2.0 ZIP and workspace unchanged. `START.command` opens `/mapping` on loopback; same approved Python/font setup as 0.2.0 (see docs/README-0.2.0.md). New LIVE DEMO is a synthetic read-only anchor, never the actual DES. Clone, edit metrics and mappings, change tick/rates and render explicitly. Save preset or session JSON files (manual export, not persistent library); import validates by rendering, then changes draft only. Export candidate SVG after preview. The original 0.2 workbench is accessible via header link and retains confirmed state/checkpoint controls. `REVIEW.html` is historical 0.2 static visual reference, not new interactive UI. No collection, no LIVE writer, no publishing. Browser interaction and clean Mac setup not yet tested in this revision. No font binaries distributed; use owner PREVIEWS.zip.
+**Feed it data. See what happens.**
 
-Tests: `python -B -m unittest discover -s tests -p 'test_*.py'`; `node --check web/mapping.js`; `node --check web/app.js`; `bash -n START.command`. See docs/MAPPING-ROADMAP.md, docs/INDEX-INVENTORY.md, docs/NATIVE-GATE.md and REPORT.md. No remote repository or name/license approval.
+An independent generative engine for turning data into evolving visual ecosystems.
 
-## Private repository seed
-See `docs/REPO-SEED.md`, `NOTICE.md`, `docs/DATA-EXCHANGE-PROPOSAL.md`. `experiments/browser-probe/OPEN_PLAYGROUND.html` is the separate interactive 0.3.1 probe, not integrated into the Python runtime.
+**0.3.0 · STAGING · PRIVATE / PARTIAL** — 25 November 2026. No release or FINAL certification.
+
+DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Studio 37 is a private artistic reference; Signal Bars is a stateless technical probe.
+
+## Local verification
+
+Use a separate checkout and Python 3.11+. On macOS, START.command opens the local browser after explicitly authorized dependency setup and restoration of original fonts from the owner's PREVIEWS.zip. No font binaries are committed. Installation and launcher behavior still require native verification.
+
+Run from the checkout with approved dependencies and verified fonts:
+```sh
+python -B -m unittest discover -s tests -p 'test_*.py'
+node --check web/mapping.js
+node --check web/app.js
+bash -n START.command
+```
+
+See [Native Gate](docs/NATIVE-GATE.md), [report](REPORT.md) and [previous prototype instructions](docs/README-0.2.0.md). The legacy workbench at / retains checkpoint and confirmed-state controls; /mapping exposes the 0.3.0 synthetic mapping and timeline demo. REVIEW.html is a historical static 0.2 viewer. The independent 0.3.1 HTML interaction probe is in experiments/browser-probe/OPEN_PLAYGROUND.html, positively tried by the owner but not integrated into the backend.
+
+## Development priorities
+
+Standalone runtime and recovery first; then a complete synthetic LIVE cycle and a versioned DataBrag exchange fixture; only then integrate the playground probe and undertake a separate UX/artistic cycle. No changes to DES production, automatic updates, Actions, public distribution or migration are authorized.
+
+See [NOTICE](NOTICE.md) for pending licensing and output attribution. Historical laboratory materials retain their original working title and version. GitHub repository ID: 1472046653.
