@@ -16,3 +16,8 @@
 - Separate synthetic read-only LIVE demo and Mapping Playground; same dataset mapped to Studio 37 fixed inputs and Signal Bars.
 - Non-destructive timeline first tranche, manual preset/session import/export; no event replay, new organic artwork or INDEX port.
 - Native gate deferred to frozen build.
+
+## Repository bootstrap — 25 Nov 2026 (0.3.0 STAGING)
+- Adopt DiGEST identity and record repository ID; preserve historical prototype names.
+- Restore omitted .gitignore and executable mode of START.command after web upload.
+- Record output attribution direction and native-gate priorities. Runtime unchanged; 0.3.1 probe remains separate. No release, license grant or production integration.
