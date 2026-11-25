@@ -1,0 +1,6 @@
+# Private development notice — distribution pending
+
+Working title: Activity / Generative Lab. Name and public license NOT APPROVED. This private seed does not grant a new public license. Original notices and third-party terms remain applicable; no rights over third-party material are implied. Studio 37 is a private artistic reference, not approved for public distribution. The original font license and manifest are retained; font binaries are not included. No real data or credentials.
+
+## Owner direction — 25 November 2026
+Software licensing: align with DataBrag's proposed noncommercial/commercial dual-track model, terms still pending. Output rights: allow users to reuse their images including commercial output, with attribution to BeerBelgio as renderer author and/or software creator, as applicable. Do not assert ownership of user-authored art. Attribution format, placement, exceptions, scope of commercial software use and output permissions must be resolved in explicit terms before distribution. Proposed examples: “Generated with [software] · Renderer by BeerBelgio”; “Artwork by [artist] · Created with [software] by BeerBelgio”. No mandatory visible watermark proposed. Rights of third parties, data and assets remain independent. No public grant or legal clearance is established by this notice.

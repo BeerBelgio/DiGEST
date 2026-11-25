@@ -1,0 +1,227 @@
+{
+  "initial": {
+    "sha256": "3d1336df0ba8cecbd3dfc72b79525bd30e8caaf521dffaa23abbb3d58912d666",
+    "state": {
+      "policy": "STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED",
+      "project_data_quality": "STATUS_VERIFIED_EVIDENCE_PARTIAL__NOT_AGE",
+      "projects": {
+        "lab-nucleus-00": {
+          "biomass": 0,
+          "cycle_peak": 0,
+          "evidence_peak": 0,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 0
+        },
+        "lab-nucleus-01": {
+          "biomass": 0.133122,
+          "cycle_peak": 1,
+          "evidence_peak": 2,
+          "maturity": 0.67,
+          "phase": "CANDIDATE",
+          "pid": 1
+        },
+        "lab-nucleus-02": {
+          "biomass": 0.248523,
+          "cycle_peak": 2,
+          "evidence_peak": 4,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 2
+        },
+        "lab-nucleus-03": {
+          "biomass": 0.348561,
+          "cycle_peak": 0,
+          "evidence_peak": 6,
+          "maturity": 0.83,
+          "phase": "PENDING",
+          "pid": 3
+        },
+        "lab-nucleus-04": {
+          "biomass": 0.435282,
+          "cycle_peak": 1,
+          "evidence_peak": 8,
+          "maturity": 0.25,
+          "phase": "UNVERIFIED",
+          "pid": 4
+        },
+        "lab-nucleus-05": {
+          "biomass": 0.510458,
+          "cycle_peak": 2,
+          "evidence_peak": 10,
+          "maturity": 0.67,
+          "phase": "CANDIDATE",
+          "pid": 5
+        },
+        "lab-nucleus-06": {
+          "biomass": 0.575627,
+          "cycle_peak": 0,
+          "evidence_peak": 12,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 6
+        },
+        "lab-nucleus-07": {
+          "biomass": 0.632121,
+          "cycle_peak": 1,
+          "evidence_peak": 14,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 7
+        }
+      },
+      "schema_version": "0.1.0",
+      "status": "STUDY37_PRIVATE_LAB_PROPOSAL_NOT_LIVE"
+    }
+  },
+  "advance": {
+    "sha256": "447355059b1862db614829b5a74b6d95dcd5dcb6637a8d21412ac73e19b50220",
+    "state": {
+      "policy": "STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED",
+      "project_data_quality": "STATUS_VERIFIED_EVIDENCE_PARTIAL__NOT_AGE",
+      "projects": {
+        "lab-nucleus-00": {
+          "biomass": 0.792252,
+          "cycle_peak": 3,
+          "evidence_peak": 22,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 0
+        },
+        "lab-nucleus-01": {
+          "biomass": 0.723547,
+          "cycle_peak": 2,
+          "evidence_peak": 18,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 1
+        },
+        "lab-nucleus-02": {
+          "biomass": 0.248523,
+          "cycle_peak": 2,
+          "evidence_peak": 4,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 2
+        },
+        "lab-nucleus-03": {
+          "biomass": 0.348561,
+          "cycle_peak": 0,
+          "evidence_peak": 6,
+          "maturity": 0.83,
+          "phase": "PENDING",
+          "pid": 3
+        },
+        "lab-nucleus-04": {
+          "biomass": 0.435282,
+          "cycle_peak": 1,
+          "evidence_peak": 8,
+          "maturity": 0.25,
+          "phase": "UNVERIFIED",
+          "pid": 4
+        },
+        "lab-nucleus-05": {
+          "biomass": 0.510458,
+          "cycle_peak": 2,
+          "evidence_peak": 10,
+          "maturity": 0.67,
+          "phase": "CANDIDATE",
+          "pid": 5
+        },
+        "lab-nucleus-06": {
+          "biomass": 0.575627,
+          "cycle_peak": 0,
+          "evidence_peak": 12,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 6
+        },
+        "lab-nucleus-07": {
+          "biomass": 0.632121,
+          "cycle_peak": 1,
+          "evidence_peak": 14,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 7
+        }
+      },
+      "schema_version": "0.1.0",
+      "status": "STUDY37_PRIVATE_LAB_PROPOSAL_NOT_LIVE"
+    }
+  },
+  "regression": {
+    "sha256": "447355059b1862db614829b5a74b6d95dcd5dcb6637a8d21412ac73e19b50220",
+    "state": {
+      "policy": "STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED",
+      "project_data_quality": "STATUS_VERIFIED_EVIDENCE_PARTIAL__NOT_AGE",
+      "projects": {
+        "lab-nucleus-00": {
+          "biomass": 0.792252,
+          "cycle_peak": 3,
+          "evidence_peak": 22,
+          "maturity": 1.0,
+          "phase": "STAGING",
+          "pid": 0
+        },
+        "lab-nucleus-01": {
+          "biomass": 0.723547,
+          "cycle_peak": 2,
+          "evidence_peak": 18,
+          "maturity": 1.0,
+          "phase": "CANDIDATE",
+          "pid": 1
+        },
+        "lab-nucleus-02": {
+          "biomass": 0.248523,
+          "cycle_peak": 2,
+          "evidence_peak": 4,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 2
+        },
+        "lab-nucleus-03": {
+          "biomass": 0.348561,
+          "cycle_peak": 0,
+          "evidence_peak": 6,
+          "maturity": 0.83,
+          "phase": "PENDING",
+          "pid": 3
+        },
+        "lab-nucleus-04": {
+          "biomass": 0.435282,
+          "cycle_peak": 1,
+          "evidence_peak": 8,
+          "maturity": 0.25,
+          "phase": "UNVERIFIED",
+          "pid": 4
+        },
+        "lab-nucleus-05": {
+          "biomass": 0.510458,
+          "cycle_peak": 2,
+          "evidence_peak": 10,
+          "maturity": 0.67,
+          "phase": "CANDIDATE",
+          "pid": 5
+        },
+        "lab-nucleus-06": {
+          "biomass": 0.575627,
+          "cycle_peak": 0,
+          "evidence_peak": 12,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 6
+        },
+        "lab-nucleus-07": {
+          "biomass": 0.632121,
+          "cycle_peak": 1,
+          "evidence_peak": 14,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 7
+        }
+      },
+      "schema_version": "0.1.0",
+      "status": "STUDY37_PRIVATE_LAB_PROPOSAL_NOT_LIVE"
+    }
+  }
+}

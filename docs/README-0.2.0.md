@@ -1,0 +1,12 @@
+# Activity / Generative Lab — 0.2.0
+PRIVATE · LOCAL · SYNTHETIC · NOT FINAL · working title
+
+## Start here (Mac owner)
+1. Extract this ZIP in a new folder, keeping 0.1 intact. Open `REVIEW.html` in Safari or Chrome to compare three real Studio 37 snapshots and the neutral Signal bars snapshot. No setup. This is a viewer, not the live renderer.
+2. For actual manipulation, double-click `START.command` from Finder. Python 3.11+ required; initial setup explicitly asks permission for packages, and asks for original `PREVIEWS.zip` to restore seven checksum-verified fonts. No font binaries distributed. Keep original ZIP available. Runtime listens only on loopback, opens browser; stop with Ctrl+C. Mac launcher and actual browser interaction NOT validated here. If macOS blocks the launcher, do not disable security: use the native verification gate with Codex if needed. No DES writes.
+3. In the playground: load JSON or scenario, edit draft, Preview, then explicitly Apply growth. Save checkpoint and restore/reset/replay. Export confirmed SVG, input JSON, bundle ZIP or full session JSON. Import a session with confirmation, revalidation and replay. Full session (not raw bundle ZIP) is the transferable UI backup; saved local checkpoint is unchanged by session import. Signal bars is a separate stateless renderer with editable synthetic JSON and SVG export; does not modify botanical state.
+
+## Technical
+`runtime/` unchanged from 0.1 (fonts restored locally only); `renderer_registry.py` is the experimental dispatch interface, not a generic acquisition schema. `playground.py` is the loopback host and Studio 37 session service. `web/` renderer-specific UI. `docs/RENDERER-CONTRACT-0.1.md` and `docs/ORGANIC-MEMORY.md` document boundaries and design study. Old material in docs/evidence is historical; current results in REPORT.md and evidence/02/. Keep 0.1 ZIP separately; do not migrate an existing workspace in place. No remote repository, no source integration, no approved name/license.
+
+Tests after setup: `python -B -m unittest discover -s tests -p 'test_*.py'`, `python -B tools/build_review.py`, `node --check web/app.js`, `bash -n START.command`. Optional Playwright browser test `python -B tests/browser_test.py` (requires Playwright and compatible browser). Browser test retained from 0.1 plus new manual acceptance list in docs/NATIVE-GATE.md. Fresh install offline blocked by missing wheel inventory; existing Linux dependency environment tested. See report.

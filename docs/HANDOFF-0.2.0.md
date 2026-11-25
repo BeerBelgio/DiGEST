@@ -1,0 +1,10 @@
+# DES — Activity / Generative Lab 0.2.0
+**Configurazione AI consigliata** — GPT-6.2 · High · revisione dei confini architetturali e delle evidenze; Medium per solo aggiornamento documentale circoscritto.
+
+25/11/2026 · PRIVATE · PARTIAL · NOT FINAL. Main letto a d678d4558f995c04b86bd321061959d9b6e9a2ec. PR #113 già integrata; DES 0.1.22 FINAL / R02 CLOSED invariati. Prototipo 0.1 SHA corrispondente all'indice Research; conservato. Nessuna mutazione GitHub, nessuna azione produttiva. Nessun nuovo progetto o attività Garden.
+
+Delta: playground 0.2.0 con registro statico per Studio37 e Signal bars stateless, schema indipendente 1–12 metriche e null distinto da zero. API comune sperimentale, mapping e UI generici non implementati. Sessione completa trasferibile con validazione/replay/commit esplicito; la memoria resta separata. Studio37 35 file runtime immutati, 3 SVG rigenerati identici, 2 test workflow/HTTP + 3 nuovi test PASS. Browser BLOCKED (policy loopback), fresh install offline BLOCKED (wheel assenti), Mac e review owner NOT_RUN. Design memoria organica separa cancellazioni verificabili da rettifiche e incertezza, nessuna modifica botanica. Data Acquisition indipendente.
+
+Proposta di integrazione alla chat principale: ROADMAP e PUBLIC-ARCHITECTURE §5: prototipo privato 0.2.0 / PARTIAL, dispatch due renderer verificato nel perimetro sintetico, session transfer PASS; mantenere gate nativi, contratto/mapping generico e diritti aperti. RESEARCH/README: indicizzare archivio esterno 0.2.0 e checksum consegnato separatamente, non caricare raw/sorgenti. Identity & Philosophy già contiene il concetto approvato; non cambiarlo automaticamente. Nessun ID operativo o bump DES implicito. Rileggere main prima di ogni aggiornamento, autorizzazione distinta.
+
+Next: owner review HTML; Codex solo gate Mac/browser e fresh install se necessario (docs/NATIVE-GATE.md), poi prova comune dataset/mapping, studio organico isolato. Nome, licenza, repository remota e pubblicazione separati. No FINAL.

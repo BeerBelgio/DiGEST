@@ -1,0 +1,68 @@
+{
+  "active_weights": [
+    400,
+    500,
+    700,
+    800,
+    900
+  ],
+  "family": "M PLUS Rounded 1c",
+  "files": {
+    "OFL.txt": {
+      "bytes": 4793,
+      "git_blob": "bb756e40a35520a227b2f15a9dd2ee31799bb476",
+      "sha256": "64a7bd79d7e69545e66d003153e7e4999910cbb15249a19ae2a49c472637c7e0"
+    },
+    "m-plus-rounded-1c-latin-100-normal.woff2": {
+      "bytes": 19788,
+      "git_blob": "b548221edd0ae621f623fa1c1e710de14b8eb236",
+      "sha256": "47b5cf730e442532946e753edd0ca4a44f57a40d115cb06c1bb57d29be704e6c"
+    },
+    "m-plus-rounded-1c-latin-300-normal.woff2": {
+      "bytes": 21968,
+      "git_blob": "2d6a3bd66ae2781f579eeb172481f28126a03aa8",
+      "sha256": "8dca89ff09a18fa75490ef24b35bcd84a0775d8f6ae307460aa118081c57df4d"
+    },
+    "m-plus-rounded-1c-latin-400-normal.woff2": {
+      "bytes": 22084,
+      "git_blob": "3b059ad3be565a50f889b2f35bd43cf97cbc3e58",
+      "sha256": "0fc4b05c6ef358faab5647c880994d8f8c6ec0f57a0e786637db88d3848e77ac"
+    },
+    "m-plus-rounded-1c-latin-500-normal.woff2": {
+      "bytes": 22040,
+      "git_blob": "65715340224937f445691c881f449da83dc8b05d",
+      "sha256": "9a7980fa96341230341fd240f68d14a327c8b856d260eeff2e426db78b7eab87"
+    },
+    "m-plus-rounded-1c-latin-700-normal.woff2": {
+      "bytes": 22708,
+      "git_blob": "ee2434d8c151245f9ddb676d69855ddf69b2e169",
+      "sha256": "1688f14412dd12f79daffbb8bd9defe98f555aa5799184b8ddd0ae4583a2851f"
+    },
+    "m-plus-rounded-1c-latin-800-normal.woff2": {
+      "bytes": 22620,
+      "git_blob": "4f0dc6545798f96f01da826e1c387085e434d040",
+      "sha256": "69a2ee93cdfa8fcccec3beed92a9a8c15e4ef6ea7442aa921d83e9180c552423"
+    },
+    "m-plus-rounded-1c-latin-900-normal.woff2": {
+      "bytes": 21664,
+      "git_blob": "49d59c0642515fa2b3f0effcae4b4452d2a078ec",
+      "sha256": "54972af07725673874192aa25d246705feb86172ecafc76da157de2d2d8fd727"
+    }
+  },
+  "format": "woff2",
+  "installed_weights": [
+    100,
+    300,
+    400,
+    500,
+    700,
+    800,
+    900
+  ],
+  "license": "OFL-1.1",
+  "schema_version": "1",
+  "source_commit": "a2a6a2d7c5c3f94375ee62a907effc1a64e171bd",
+  "source_path": "assets/fonts/m-plus-rounded-1c",
+  "source_repository": "BeerBelgio/beerbelgio.github.io",
+  "subset": "latin"
+}
