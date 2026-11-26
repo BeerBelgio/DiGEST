@@ -11,3 +11,7 @@ Owner GO required. Work from the exact integrated Git commit of BeerBelgio/DiGES
 5. Preserve the 0.3.1 HTML probe as a separate interaction reference, no integration or UX redesign. No real DataBrag integration or publication. Report PASS/FAIL/BLOCKED/NOT_RUN separately; identify exact commands and reproducible defects. Do not modify remote or trigger Actions; propose scoped fixes for owner review.
 
 Focus: standalone technical gate, not visual polish. A positive browser probe trial is not proof of integrated backend portability. The DES and DataBrag remain read-only.
+
+## 26 November 2026 — launcher-only consolidation 0.3.2
+
+The original gate above remains unchanged. [C/C-R1/C-R2 evidence](NATIVE-ACCEPTANCE-C-R2.md) records the exact accepted launcher and M5 environment. A verified archive reconstructed from the historical font blobs was used in C-R1/C-R2b; no substitution of font bytes or oracle files. The new launcher validates an existing local venv before Python discovery, asks separately before venv creation and pip setup, and preserves invalid environments. The Finder requirement passed on the candidate, not on arbitrary Mac configurations. The original XML/raster test remains BLOCKED / NOT_RUN; no waiver or deferral is approved by this consolidation. Native Gate overall BLOCKED. Preserve all historical evidence and distinguish the candidate from the 0.3.1 browser probe.

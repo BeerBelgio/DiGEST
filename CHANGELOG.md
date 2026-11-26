@@ -21,3 +21,9 @@
 - Adopt DiGEST identity and record repository ID; preserve historical prototype names.
 - Restore omitted .gitignore and executable mode of START.command after web upload.
 - Record output attribution direction and native-gate priorities. Runtime unchanged; 0.3.1 probe remains separate. No release, license grant or production integration.
+
+## 0.3.2 — 26 Nov 2026 (STAGING / PRIVATE / PARTIAL)
+- Consolidate the exact C-R2 launcher accepted on Mac M5; local venv first, compatible Python discovery or explicit selection, separate setup consents and verified font archive restoration.
+- Preserve the original 0.3.0 renderer, dependencies, contracts, fixtures and independent 0.3.1 HTML probe. No new generative features.
+- Record C/C-R1/C-R2 evidence, CA diagnostic and outstanding UX/packaging observations; refresh manifest.
+- Native Gate remains BLOCKED: original XML/raster oracle and Cairo prerequisites unresolved; test NOT_RUN. No change to acceptance criteria, release, FINAL, or DataBrag integration.
