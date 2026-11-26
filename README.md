@@ -4,7 +4,7 @@
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.3.2 · STAGING · PRIVATE / PARTIAL** — 26 November 2026. Launcher-only consolidation; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
+**0.4.0 · STAGING · PRIVATE / PARTIAL** — 26 November 2026. D1 session library candidate; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
 
 DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Studio 37 is a private artistic reference; Signal Bars is a stateless technical probe.
 
@@ -21,6 +21,10 @@ bash -n START.command
 ```
 
 See [Native Gate](docs/NATIVE-GATE.md), [report](REPORT.md) and [previous prototype instructions](docs/README-0.2.0.md). The legacy workbench at / retains checkpoint and confirmed-state controls; /mapping exposes the 0.3.0 synthetic mapping and timeline demo. REVIEW.html is a historical static 0.2 viewer. The independent 0.3.1 HTML interaction probe is in experiments/browser-probe/OPEN_PLAYGROUND.html, positively tried by the owner but not integrated into the backend.
+
+## D1 session library (Python only)
+
+The new [session interface](docs/SESSION-D1.md) combines the stateless and stateful synthetic session candidates. It preserves canonical `digest-lab-session/0.1` bytes and supports explicit Studio37 input/state anchors. `build`, `load`, `plan` and `preview` do not write LIVE. The existing browser mapping workbench and immutable LIVE DEMO are unchanged. The integrated full Studio37 preview gate must be verified before D1 acceptance; historical isolated evidence is not a new integration PASS.
 
 ## Development priorities
 

@@ -21,3 +21,7 @@ Pair independently selectable dataset demos (activity, audience, listening/time 
 ## Development continuation — 26 November 2026
 
 The preceding sections are historical design checkpoints. The owner-approved [development continuation decision](NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation) permits private D/E/F development after the separate decision is integrated, without representing the original Native Gate as PASS. D is the synthetic local LIVE cycle: D0 design, D1 self-contained versioned session, D2 revision-bound preview and explicit confirmation, D3 persistence/recovery/replay safety, D4 stateless then stateful acceptance. These are planning labels, not implemented features. E0 source-neutral contract study can proceed independently; E integration and F creative work retain separate scope and acceptance. Existing immutable LIVE DEMO and legacy workspace remain protected. No real data acquisition, publication, or new implementation is authorized by this documentation itself.
+
+## D1 integration candidate — 26 November 2026
+
+See [D1 session interface and acceptance](SESSION-D1.md). The new Python-only module implements canonical session transport, explicit Studio37 input/state anchors, pure plans and preview dispatch. This does not replace the original web mapping path. D1 isolated and native component evidence is retained; integrated full preview gate is separate. D2 confirmation, D3 persistence and D4 integrated acceptance are still open. No real LIVE writer, library UI, acquisition or publication.
