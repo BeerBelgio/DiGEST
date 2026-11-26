@@ -4,13 +4,13 @@
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.3.0 · STAGING · PRIVATE / PARTIAL** — 25 November 2026. No release or FINAL certification.
+**0.3.2 · STAGING · PRIVATE / PARTIAL** — 26 November 2026. Launcher-only consolidation; no release or FINAL certification. The Native Gate remains BLOCKED on the original XML/raster oracle. The independent HTML probe retains version 0.3.1.
 
 DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Studio 37 is a private artistic reference; Signal Bars is a stateless technical probe.
 
 ## Local verification
 
-Use a separate checkout and Python 3.11+. On macOS, START.command opens the local browser after explicitly authorized dependency setup and restoration of original fonts from the owner's PREVIEWS.zip. No font binaries are committed. Installation and launcher behavior still require native verification.
+Use a separate checkout and Python 3.11+. On macOS, START.command first validates and reuses an existing local .venv; otherwise it discovers a compatible interpreter in standard installation locations or PATH, or accepts an explicit absolute path. Venv creation and pip setup require separate consent. An invalid venv is preserved for diagnosis. Restore the seven exact fonts using a verified ZIP (the original PREVIEWS.zip or an equivalent archive reconstructed from historical Git blobs). No font binaries are committed. Finder first launch, setup, Chrome, stop and second launch were verified on Apple M5 with independent PSF Python 3.13.17 arm64. Other native environments remain unverified. The minimal PSF framework had a default CA trust-store diagnostic failure; pip setup and local runtime passed. See [C-R2 evidence and limits](docs/NATIVE-ACCEPTANCE-C-R2.md).
 
 Run from the checkout with approved dependencies and verified fonts:
 ```sh
