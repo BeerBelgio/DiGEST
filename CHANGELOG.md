@@ -32,3 +32,8 @@
 
 - Owner-approved deferral of the historical XML/raster oracle as a prerequisite for D/E/F private development, effective on integration of the separate decision.
 - Original Native Gate BLOCKED and oracle NOT_RUN preserved. No change to tests, source, dependencies, acceptance evidence or FINAL authorization.
+
+## 0.4.0 — 26 Nov 2026 (STAGING / PRIVATE / PARTIAL)
+- Introduce the common D1 Python session interface for Signal Bars and Studio37, preserving the experimental canonical transport and explicit anchors; no browser or LIVE writer change.
+- Preserve the exact pinned renderer, mapping, launcher and runtime resources. Add integrated regression tests and an explicitly invoked full Studio37 preview gate.
+- Echo integration tests 16/16 and five sealed session comparisons PASS; original isolated full renderer gate 9/9 PASS on M5 (Codex). Integrated Studio37 preview acceptance remains open pending targeted execution on the complete verified runtime. No FINAL, oracle waiver, DataBrag integration or release.
