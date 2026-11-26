@@ -27,3 +27,8 @@
 - Preserve the original 0.3.0 renderer, dependencies, contracts, fixtures and independent 0.3.1 HTML probe. No new generative features.
 - Record C/C-R1/C-R2 evidence, CA diagnostic and outstanding UX/packaging observations; refresh manifest.
 - Native Gate remains BLOCKED: original XML/raster oracle and Cairo prerequisites unresolved; test NOT_RUN. No change to acceptance criteria, release, FINAL, or DataBrag integration.
+
+## Development decision — 26 Nov 2026 (documentation only; software remains 0.3.2)
+
+- Owner-approved deferral of the historical XML/raster oracle as a prerequisite for D/E/F private development, effective on integration of the separate decision.
+- Original Native Gate BLOCKED and oracle NOT_RUN preserved. No change to tests, source, dependencies, acceptance evidence or FINAL authorization.

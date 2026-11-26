@@ -15,3 +15,21 @@ Focus: standalone technical gate, not visual polish. A positive browser probe tr
 ## 26 November 2026 — launcher-only consolidation 0.3.2
 
 The original gate above remains unchanged. [C/C-R1/C-R2 evidence](NATIVE-ACCEPTANCE-C-R2.md) records the exact accepted launcher and M5 environment. A verified archive reconstructed from the historical font blobs was used in C-R1/C-R2b; no substitution of font bytes or oracle files. The new launcher validates an existing local venv before Python discovery, asks separately before venv creation and pip setup, and preserves invalid environments. The Finder requirement passed on the candidate, not on arbitrary Mac configurations. The original XML/raster test remains BLOCKED / NOT_RUN; no waiver or deferral is approved by this consolidation. Native Gate overall BLOCKED. Preserve all historical evidence and distinguish the candidate from the 0.3.1 browser probe.
+
+## 26 November 2026 — owner decision: development continuation
+
+**APPROVED direction; effective when integrated by the owner.** Following verified consolidation PR #2 (main `752727e75abc5f940bc545cf6f93fe33fc3a5732`), the owner explicitly approved the separate documentation decision to defer the historical XML/raster oracle as a development prerequisite. This is a prospective change in sequencing, not a retrospective alteration of test results.
+
+| Scope | Status / rule |
+|---|---|
+| Original C Native Gate | BLOCKED, preserved unchanged. |
+| Original test_raster_and_xml | BLOCKED prerequisites / NOT_RUN execution; DEFERRED for development scheduling only. Four authentic historical reference/standalone SVG files and a functioning native Cairo backend are still needed for the original comparison. |
+| C-R2 launcher and functional checks | PASS in their recorded M5 scope and exact candidate identity; no general portability claim. |
+| D/E/F development continuation | APPROVED after owner integration of this decision, with separate scoped implementation, review, regression and native acceptance gates. |
+| FINAL / distribution | NOT_AUTHORIZED; original oracle remains an open acceptance item to be resolved before any future FINAL certification, unless the owner explicitly approves a separately documented alternative at that time. No automatic promotion. |
+
+Rationale: the original test canonicalizes and rasterizes two pairs of externally supplied historical SVGs; it does not itself render the current engine. C-R1/C-R2b separately demonstrated historical SVG and state digest identity, deterministic replay, functional Chrome rendering and persistence. Those results support continued development of the private prototype, but do not prove the missing XML/raster comparison. No substitute oracle, new expected hash derived from the tested output, Cairo installation, deletion or skipping of the original test is authorized.
+
+Execution rules: retain the frozen 0.3.2 baseline; separate D synthetic local LIVE, E optional source-neutral Chronicle adapter and F creative/UX work. Reuse applicable PASS evidence only while inputs, implementation and relevant environment remain equivalent; changed behavior needs targeted regressions, renderer and state evidence, and native tests where required. Study/prototype offline before integration; each remote patch still requires its own owner GO. No real acquisition, publishing, DES/Garden cutover, DataBrag dependency, rights change, release, or FINAL certification is authorized. Preserve last-good state and explicit rollback. Echo develops/tests where reproducible; Codex or owner only for justified native work.
+
+The software version stays 0.3.2 STAGING / PRIVATE / PARTIAL: this decision is documentation-only. Earlier sections describe historical checkpoints, not a competing current development rule.
