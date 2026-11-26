@@ -4,7 +4,7 @@
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.3.2 · STAGING · PRIVATE / PARTIAL** — 26 November 2026. Launcher-only consolidation; no release or FINAL certification. The Native Gate remains BLOCKED on the original XML/raster oracle. The independent HTML probe retains version 0.3.1.
+**0.3.2 · STAGING · PRIVATE / PARTIAL** — 26 November 2026. Launcher-only consolidation; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
 
 DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Studio 37 is a private artistic reference; Signal Bars is a stateless technical probe.
 
@@ -24,6 +24,6 @@ See [Native Gate](docs/NATIVE-GATE.md), [report](REPORT.md) and [previous protot
 
 ## Development priorities
 
-Standalone runtime and recovery first; then a complete synthetic LIVE cycle and a versioned DataBrag exchange fixture; only then integrate the playground probe and undertake a separate UX/artistic cycle. No changes to DES production, automatic updates, Actions, public distribution or migration are authorized.
+The launcher and core native checks are accepted on the exact M5 candidate. Proceed with the synthetic local LIVE cycle (D), source-neutral Chronicle study and separately scoped consumer development (E), then Playground/creative work (F). Each implementation and acceptance retains its own scope and gates; no historical oracle PASS or release is implied. No changes to DES production, automatic updates, Actions, public distribution or migration are authorized.
 
 See [NOTICE](NOTICE.md) for pending licensing and output attribution. Historical laboratory materials retain their original working title and version. GitHub repository ID: 1472046653.
