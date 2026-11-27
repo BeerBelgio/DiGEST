@@ -1,0 +1,206 @@
+"""D3a storage spike: trusted local POSIX directory; no D2 hydration or UI.
+Single bounded archive, current + previous. Caller must reconcile uncertain saves.
+"""
+import base64
+from contextlib import contextmanager
+import fcntl
+import os
+from pathlib import Path
+import re
+import stat
+import tempfile
+import digest_session as d
+
+MAX_SVG = 6_000_000
+MAX_FILE = 24 * 1024 * 1024
+SCHEMA = 'digest-local-store/0.1'
+
+class Conflict(ValueError): pass
+class UncertainCommit(OSError): pass
+
+
+def require(ok, msg):
+    if not ok: raise ValueError(msg)
+
+
+def exact(obj, names):
+    require(type(obj) is dict and set(obj)==set(names.split()), 'Unexpected fields')
+
+
+def uid(v):
+    require(type(v) is str and re.fullmatch('[0-9a-f]{32}', v) is not None, 'Invalid ID')
+    return v
+
+
+def rev(v):
+    require(type(v) is int and v >= 0, 'Invalid revision')
+    return v
+
+
+def encode(b): return base64.b64encode(b).decode('ascii')
+def decode(s, limit):
+    require(type(s) is str and len(s) <= 4*((limit+2)//3), 'Encoded bytes exceed limit')
+    b=base64.b64decode(s, validate=True)
+    require(0 < len(b) <= limit and encode(b)==s, 'Invalid canonical bytes')
+    return b
+
+
+def seal(snapshot):
+    """Convert exact D2 confirmed snapshot to a verified transport record."""
+    exact(snapshot, 'preview_id svg state input receipt receipt_sha256 session revision commit_id parent_commit_id commit_receipt commit_receipt_sha256')
+    r={**snapshot, 'svg':encode(snapshot['svg']), 'session':encode(snapshot['session'])}
+    validate(r)
+    return {'record':r,'sha256':d.digest(d.canonical(r))}
+
+
+def validate(r):
+    exact(r,'preview_id svg state input receipt receipt_sha256 session revision commit_id parent_commit_id commit_receipt commit_receipt_sha256')
+    svg=decode(r['svg'],MAX_SVG); session=decode(r['session'],d.MAX_BYTES)
+    p,c=r['receipt'],r['commit_receipt']
+    exact(p,'schema work_id preview_id base_live_revision draft_revision d1_receipt publication_authorized')
+    exact(c,'schema work_id commit_id parent_commit_id revision base_live_revision draft_revision approval_id preview_id preview_receipt_sha256 session_sha256 svg_sha256 state_sha256 publication_authorized')
+    require(p['schema']=='digest-local-preview/0.1' and c['schema']=='digest-local-commit/0.1','Receipt schema')
+    require(p['publication_authorized'] is False and c['publication_authorized'] is False,'Publication forbidden')
+    require(uid(p['work_id'])==uid(c['work_id']) and uid(p['preview_id'])==uid(c['preview_id'])==uid(r['preview_id']), 'Identity mismatch')
+    uid(c['approval_id']); require(uid(c['commit_id'])==uid(r['commit_id']), 'Commit identity')
+    n=rev(r['revision']); require(n>0 and rev(c['revision'])==n and rev(c['base_live_revision'])==rev(p['base_live_revision'])==n-1,'Revision mismatch')
+    require(rev(c['draft_revision'])==rev(p['draft_revision']) and c['draft_revision']>=n,'Draft revision mismatch')
+    require(c['parent_commit_id']==r['parent_commit_id'], 'Parent mismatch')
+    if n==1: require(r['parent_commit_id'] is None,'Genesis parent')
+    else: require(uid(r['parent_commit_id'])!=r['commit_id'],'Self parent')
+    require(d.digest(d.canonical(p))==r['receipt_sha256']==c['preview_receipt_sha256'],'Preview digest mismatch')
+    require(d.digest(d.canonical(c))==r['commit_receipt_sha256'],'Commit digest mismatch')
+    sh=d.digest(session); gh=d.digest(svg)
+    st=None if r['state'] is None else d.canonical(r['state'])
+    require(st is None or len(st)<=d.MAX_BYTES,'State budget')
+    st_hash=None if st is None else d.digest(st)
+    require((c['session_sha256'],c['svg_sha256'],c['state_sha256'])==(sh,gh,st_hash),'Artifact digest mismatch')
+    doc=d.load(session,expected_sha256=sh); renderer=doc['engine']['renderer']
+    expected={'schema':'digest-lab-preview/0.1','session_sha256':sh,'mapping_session_sha256':d.digest(d.canonical(doc['mapping_session'])),'svg_sha256':gh,'state_sha256':st_hash,'renderer':renderer,'publication_authorized':False}
+    if renderer=='studio37':
+        plan=d.plan(session,expected_sha256=sh)
+        require(d.canonical(r['input'])==d.canonical(plan['input']),'Input mismatch')
+        d.check_state(plan['input'],r['state'])
+        expected.update({k:plan['receipt'][k] for k in ('anchor_sha256','input_sha256','previous_state_sha256')})
+    else: require(r['state'] is None and r['input'] is None,'Stateless memory')
+    require(d.canonical(p['d1_receipt'])==d.canonical(expected),'D1 receipt mismatch')
+    return doc
+
+
+def unseal(s):
+    exact(s,'record sha256'); r=s['record']
+    require(d.digest(d.canonical(r))==s['sha256'],'Record digest mismatch')
+    validate(r)
+    return {**r,'svg':decode(r['svg'],MAX_SVG),'session':decode(r['session'],d.MAX_BYTES)}
+
+
+def follows(a,b):
+    """b is the immediate successor of a (validated decoded snapshots)."""
+    require(b['revision']==a['revision']+1 and b['parent_commit_id']==a['commit_id'],'Broken lineage')
+    require(b['receipt']['work_id']==a['receipt']['work_id'],'Different work')
+    require(b['receipt']['draft_revision']>a['receipt']['draft_revision'],'Draft revision regression')
+    old=d.load(a['session'],expected_sha256=d.digest(a['session']))
+    new=d.load(b['session'],expected_sha256=d.digest(b['session']))
+    require(old['engine']==new['engine'],'Renderer change')
+    if old['engine']['renderer']=='studio37':
+        require(d.canonical(new['anchor'])==d.canonical(d.make_anchor(a['input'],a['state'])),'Broken memory continuity')
+
+
+def archive(current, previous):
+    body={'schema':SCHEMA,'current':current,'previous':previous}
+    raw=d.canonical({'body':body,'sha256':d.digest(d.canonical(body))})
+    require(len(raw)<=MAX_FILE,'Archive budget')
+    return raw
+
+
+def parse(raw):
+    require(0<len(raw)<=MAX_FILE,'Archive size')
+    obj=d.contract.strict_load(raw.decode('utf-8'));exact(obj,'body sha256')
+    require(d.canonical(obj)==raw and d.digest(d.canonical(obj['body']))==obj['sha256'],'Archive digest mismatch')
+    b=obj['body'];exact(b,'schema current previous');require(b['schema']==SCHEMA,'Store schema')
+    c=unseal(b['current']);p=None if b['previous'] is None else unseal(b['previous'])
+    if p is None: require(c['revision']==1,'Missing predecessor')
+    else: follows(p,c)
+    return c,p
+
+
+class Store:
+    """CAS on whole archive hash. Local cooperating POSIX processes only."""
+    def __init__(self, directory):
+        self.directory=Path(directory).resolve(strict=True)
+        require(self.directory.is_dir(),'Explicit existing directory required')
+        self.path=self.directory/'live.json'
+        self.lock=self.directory/'live.lock'
+
+    @contextmanager
+    def locked(self):
+        fd=os.open(self.lock,os.O_CREAT|os.O_RDWR|os.O_NOFOLLOW,0o600)
+        try:
+            require(stat.S_ISREG(os.fstat(fd).st_mode),'Invalid lock')
+            fcntl.flock(fd,fcntl.LOCK_EX)
+            yield
+        finally: os.close(fd)
+
+    def _read(self):
+        try: fd=os.open(self.path,os.O_RDONLY|os.O_NOFOLLOW|os.O_NONBLOCK)
+        except FileNotFoundError: return None
+        with os.fdopen(fd,'rb') as f:
+            require(stat.S_ISREG(os.fstat(f.fileno()).st_mode),'Invalid archive type')
+            raw=f.read(MAX_FILE+1)
+        return raw
+
+    def read(self):
+        with self.locked():
+            raw=self._read()
+            if raw is None: return None
+            c,p=parse(raw)
+            return {'current':c,'previous':p,'archive_sha256':d.digest(raw)}
+
+    def _sync_directory(self):
+        fd=os.open(self.directory,os.O_RDONLY|os.O_DIRECTORY)
+        try: os.fsync(fd)
+        finally: os.close(fd)
+
+    def _replace(self,raw):
+        fd,name=tempfile.mkstemp(prefix='.digest-save-',dir=self.directory)
+        try:
+            with os.fdopen(fd,'wb') as f:
+                f.write(raw); f.flush(); os.fsync(f.fileno())
+            # Validate actual on-disk staged bytes before replacement.
+            staged=Path(name).read_bytes(); require(staged==raw,'Staged bytes mismatch'); parse(staged)
+            os.replace(name,self.path)
+            try: self._sync_directory()
+            except OSError as e: raise UncertainCommit('Replacement visible; durability uncertain; reopen and reconcile') from e
+        finally:
+            Path(name).unlink(missing_ok=True)
+
+    def save(self,snapshot,*,expected_archive_sha256):
+        new=seal(snapshot)
+        with self.locked():
+            raw=self._read()
+            if raw is None:
+                if expected_archive_sha256 is not None: raise Conflict('Archive missing')
+                require(snapshot['revision']==1,'First revision must be genesis')
+                previous=None
+            else:
+                current,_=parse(raw)
+                if seal(current)==new:
+                    # exact latest retry; do not rewrite, reconcile durability
+                    try: self._sync_directory()
+                    except OSError as e: raise UncertainCommit('Retry durability uncertain') from e
+                    return {'archive_sha256':d.digest(raw),'changed':False}
+                if d.digest(raw)!=expected_archive_sha256: raise Conflict('Archive changed')
+                follows(current,snapshot); previous=seal(current)
+            out=archive(new,previous);parse(out);self._replace(out)
+            return {'archive_sha256':d.digest(out),'changed':True}
+
+    def inspect_previous(self):
+        """Explicit salvage only, even if current record/hash is damaged.
+        No activation, no deletion; recovered record is untrusted until reviewed.
+        Entire unreadable archive requires external backup.
+        """
+        with self.locked():
+            raw=self._read();require(raw is not None and 0<len(raw)<=MAX_FILE,'Missing/oversized archive')
+            obj=d.contract.strict_load(raw.decode('utf-8'));exact(obj,'body sha256')
+            b=obj['body'];exact(b,'schema current previous');require(b['schema']==SCHEMA,'Store schema')
+            return unseal(b['previous'])

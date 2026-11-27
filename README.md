@@ -4,7 +4,7 @@
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.5.0 · STAGING · PRIVATE / PARTIAL** — 27 November 2026. D2 synthetic local confirmation library; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
+**0.6.0 · STAGING · PRIVATE / PARTIAL** — 27 November 2026. D3 synthetic local persistence and recovery library; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
 
 DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Studio 37 is a private artistic reference; Signal Bars is a stateless technical probe.
 
@@ -14,7 +14,7 @@ Use a separate checkout and Python 3.11+. On macOS, START.command first validate
 
 Run from the checkout with approved dependencies and verified fonts:
 ```sh
-python -B -m unittest discover -s tests -p 'test_*.py'
+PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest discover -s tests -p 'test_*.py'
 node --check web/mapping.js
 node --check web/app.js
 bash -n START.command
@@ -28,7 +28,11 @@ The new [session interface](docs/SESSION-D1.md) combines the stateless and state
 
 ## D2 local confirmation (Python only)
 
-The [D2 interface](docs/LIVE-D2.md) binds draft, preview, approval and commit to the current revisions and preserves exact approved bytes, without a second render. This is a separate in-memory synthetic work, not the existing LIVE DEMO or legacy workbench. Closing the process loses unpersisted work; D3 persistence and D4 integrated acceptance remain separate.
+The [D2 interface](docs/LIVE-D2.md) binds draft, preview, approval and commit to the current revisions and preserves exact approved bytes, without a second render. This is a separate in-memory synthetic work, not the existing LIVE DEMO or legacy workbench. Closing an in-memory work loses unpersisted work. D3 adds an opt-in persistent coordinator; D4 integrated acceptance remains separate.
+
+## D3 local persistence and recovery (Python only)
+
+The [D3 interface](docs/PERSISTENCE-D3.md) adds an explicit prepared-confirmation boundary, atomic local archive, verified reopen, backup transport and non-destructive recovery/fork planning. It is not connected to the existing browser workbench or immutable LIVE DEMO. POSIX local filesystem tests passed on Linux and M5; no power-loss or portability guarantee. The `tests/` path is required in PYTHONPATH for child-process regression tests. No automatic backup or cleanup.
 
 ## Development priorities
 

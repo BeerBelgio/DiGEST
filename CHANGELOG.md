@@ -42,3 +42,9 @@
 - Consolidate the exact D2 local synthetic confirmation candidate, tests and five sealed synthetic sessions. Revision-bound stage/preview/review/confirm, latest retry idempotence, exact approved bytes, explicit memory continuity and isolated works.
 - D2a 28/28 PASS (Echo); D2b-R1 2/2 methods, five real Studio37 previews PASS (Codex M5). D2b first attempt BLOCKED on missing venv, new dedicated PSF 3.13.17 arm64 venv qualified with 14 pinned wheel hashes. D1 integrated acceptance completed on PR #4; no duplicate test count.
 - Repository-layout regression 28/28 PASS (Echo, exact local subset); no source changes to accepted D2, D1, renderer, web or launcher. No persistent LIVE, new UI, acquisition, historical oracle PASS or release.
+
+## 0.6.0 — 27 Nov 2026 (STAGING / PRIVATE / PARTIAL)
+- Consolidate the exact D3 contract candidate accepted on M5, including the additive D2 prepared-confirmation interface, local POSIX store, durable coordinator, backup/recovery and fork planning. Original D2 confirm semantics, D1, renderer, web and launcher unchanged.
+- Codex M5: 114/114 cumulative and 4/4 full gate methods, 12 actual Studio37 previews, both exit 0. Outer ZIP provenance initially BLOCKED, closed by Echo against original checkpoint and native manifests. See docs/PERSISTENCE-D3.md.
+- Echo integration subset: 114/114 with the qualified test PYTHONPATH; unqualified discovery exposed three child-process import failures, resolved by documenting the required invocation without changing accepted test bytes.
+- D3c2 retention, persistent Genesis Origin, E1/E2, D4, browser integration, power-loss certification, original oracle and public release remain outside scope.
