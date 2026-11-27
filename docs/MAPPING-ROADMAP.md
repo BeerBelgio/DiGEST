@@ -29,3 +29,7 @@ See [D1 session interface and acceptance](SESSION-D1.md). The new Python-only mo
 ## D1 closeout and D2 consolidation — 27 November 2026
 
 D1 integrated acceptance PASS at PR #4, main `d4975dd6833202186f7cb7142dd2aef408b4153d`. D2 local in-memory confirmation candidate accepted offline and on M5, see [D2 interface](LIVE-D2.md); no rerender during commit, immutable preview bytes and revision-bound approval, explicit state continuity. This does not change the legacy UI or LIVE DEMO. D3a/b persistence remain separate private candidates; D3c recovery/export, D4 integrated acceptance and E/F still separate. Original Native Gate BLOCKED / oracle NOT_RUN / development-only deferral unchanged.
+
+## D3 consolidation — 27 November 2026
+
+D2 integrated at PR #5 merge `ddf5ed2ed72adab35a5850b0ee973874cea913e5`. [D3 contract and acceptance](PERSISTENCE-D3.md): explicit prepared confirmation, local POSIX archive, durable acknowledgment/reconciliation, verified recovery and fork plan, native functional and provenance gates PASS for exact candidate. D3c2 retention and persistent Genesis Origin remain separate; D4 end-to-end acceptance, E data/provenance and F UI/artistic work are open. No automatic promotion, production LIVE writer, browser integration or release. Public readiness HOLD; historical Native Gate BLOCKED / XML/raster NOT_RUN / DEFERRED for D/E/F development only.

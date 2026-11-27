@@ -102,6 +102,19 @@ def _snapshot(live):
             'commit_receipt': _json(live.receipt), 'commit_receipt_sha256': d.digest(live.receipt)}
 
 
+@dataclass(frozen=True, slots=True)
+class PreparedConfirmation:
+    """Opaque in-process capability; no durable or authentication semantics."""
+    _owner: object
+    _before: _Work
+    _after: _Work
+
+    def snapshot(self):
+        """Detached approved snapshot; caller must persist before adoption."""
+        return _snapshot(self._after.live)
+
+
+
 class LiveWork:
     """Bounded, serial in-process compare-and-set. No persistent guarantees."""
     def __init__(self):
@@ -230,3 +243,58 @@ class LiveWork:
             # Single replacement under lock; no file IO or partial multi-object write.
             self._work = replace(w, draft=None, pending=None, live=live)
             return result
+
+    def prepare_confirmation(self, **approval):
+        """Prepare without mutating this work; existing confirm checks unchanged."""
+        with self._lock:
+            before = self._work
+            proposal = LiveWork()
+            proposal._id = self._id
+            proposal._work = before
+            proposal.confirm(**approval)
+            return PreparedConfirmation(self, before, proposal._work)
+
+    def _prepared_base(self, prepared):
+        if (type(prepared) is not PreparedConfirmation or prepared._owner is not self
+                or self._work is not prepared._before):
+            raise Conflict('Prepared confirmation is stale or belongs to another work')
+
+    def adopt_confirmation(self, prepared):
+        """Adopt only the exact prepared state. Caller must establish durability."""
+        with self._lock:
+            self._prepared_base(prepared)
+            result = prepared.snapshot()
+            self._work = prepared._after
+            return result
+
+    def discard_confirmation(self, prepared):
+        """Explicit unsuccessful save resolution; retain last-good LIVE."""
+        with self._lock:
+            self._prepared_base(prepared)
+            self._work = replace(self._work, draft=None, pending=None)
+
+    @classmethod
+    def from_validated_snapshot(cls, snapshot):
+        """Hydrate trusted snapshot AFTER full external archive validation.
+
+        Not an import validator. Caller must validate identity, schema, receipts,
+        digests, lineage and state with the persistence contract before calling.
+        No rendering; restores only last committed draft revision and retry key.
+        """
+        c, p = snapshot['commit_receipt'], snapshot['receipt']
+        draft = _Draft(c['draft_revision'], c['base_live_revision'], snapshot['session'],
+                       c['session_sha256'], p['d1_receipt']['renderer'])
+        pending = _Preview(snapshot['preview_id'], draft, snapshot['svg'],
+                           None if snapshot['state'] is None else d.canonical(snapshot['state']),
+                           None if snapshot['input'] is None else d.canonical(snapshot['input']),
+                           d.canonical(p), snapshot['receipt_sha256'], c['approval_id'])
+        key = (c['preview_id'], c['preview_receipt_sha256'], c['approval_id'],
+               c['base_live_revision'], c['draft_revision'])
+        live = _Live(snapshot['revision'], snapshot['commit_id'], snapshot['parent_commit_id'],
+                     pending, key, d.canonical(c))
+        w = cls()
+        w._id = c['work_id']
+        w._work = _Work(draft_revision=draft.revision, live=live)
+        if w.current() != snapshot:
+            raise ValueError('Hydration mismatch')
+        return w

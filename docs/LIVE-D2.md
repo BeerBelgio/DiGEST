@@ -32,3 +32,7 @@ python -B -m unittest discover -s tests -p test_digest_live.py -v
 python -B -m unittest discover -s tests -p full_d2_gate.py -v
 ```
 Full D2 gate explicitly invoked, not part of ordinary test discovery. No rerender during confirm. Do not equate missing prerequisites with PASS. Historical XML/raster oracle remains BLOCKED / NOT_RUN / DEFERRED for D/E/F development only. No release or FINAL; rollback by reverting additive D2 changes to 0.4.0. D3a/b experiments are not included.
+
+## D3 boundary extension — 27 November 2026
+
+The preceding D2 acceptance describes the 0.5.0 bytes and remains historical. The 0.6.0 additive interface exposes prepare_confirmation, PreparedConfirmation.snapshot, adopt_confirmation, discard_confirmation and from_validated_snapshot for trusted local composition. Original confirm is unchanged; persistent callers use DurableWork. The new digest_live.py SHA-256 is `f51c3439e0f5378c481fec2d88c92a318ab00a81e42b5060ccec176f6889c4c5`. Targeted D2 regression was included in the D3 114-test and full native gate; see [D3 acceptance](PERSISTENCE-D3.md). Hydration requires full independent store validation; no security sandbox or public import authorization. D4 remains separate.
