@@ -4,7 +4,7 @@
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.4.0 · STAGING · PRIVATE / PARTIAL** — 26 November 2026. D1 session library candidate; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
+**0.5.0 · STAGING · PRIVATE / PARTIAL** — 27 November 2026. D2 synthetic local confirmation library; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
 
 DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Studio 37 is a private artistic reference; Signal Bars is a stateless technical probe.
 
@@ -24,7 +24,11 @@ See [Native Gate](docs/NATIVE-GATE.md), [report](REPORT.md) and [previous protot
 
 ## D1 session library (Python only)
 
-The new [session interface](docs/SESSION-D1.md) combines the stateless and stateful synthetic session candidates. It preserves canonical `digest-lab-session/0.1` bytes and supports explicit Studio37 input/state anchors. `build`, `load`, `plan` and `preview` do not write LIVE. The existing browser mapping workbench and immutable LIVE DEMO are unchanged. The integrated full Studio37 preview gate must be verified before D1 acceptance; historical isolated evidence is not a new integration PASS.
+The new [session interface](docs/SESSION-D1.md) combines the stateless and stateful synthetic session candidates. It preserves canonical `digest-lab-session/0.1` bytes and supports explicit Studio37 input/state anchors. `build`, `load`, `plan` and `preview` do not write LIVE. The existing browser mapping workbench and immutable LIVE DEMO are unchanged. D1 integrated acceptance passed on the exact PR #4 head on M5; see the dated closeout in the session interface document.
+
+## D2 local confirmation (Python only)
+
+The [D2 interface](docs/LIVE-D2.md) binds draft, preview, approval and commit to the current revisions and preserves exact approved bytes, without a second render. This is a separate in-memory synthetic work, not the existing LIVE DEMO or legacy workbench. Closing the process loses unpersisted work; D3 persistence and D4 integrated acceptance remain separate.
 
 ## Development priorities
 

@@ -1,0 +1,105 @@
+{
+  "anchor": {
+    "kind": "none"
+  },
+  "components": {
+    "dataset": "0c2a3f8599151568a72116320c1f8099219fd36b2bf546e43b8f4992359ad688",
+    "preset": "8fad7fec7a0433013f195920d26748d76fef6a4c9679c60d70577c0dee6467a4",
+    "timeline": "fe98d5eb03252ea60b40294f2f1f409f8fdb8b9fca4417d295b22b9af120559a"
+  },
+  "engine": {
+    "input_schema": "aglab-metrics/0.1",
+    "mapping_schema": "aglab-mapping-session/0.1",
+    "renderer": "signal-bars",
+    "source_hashes": {
+      "mapping_lab.py": "270e3fe163d5fbffb2b1913624a112787eef83d97d0a12855a5c512d4b7328a4",
+      "renderer_registry.py": "621a3034603918413a8516c455939224ebe7b5f37f8c232128ace150fd9e6db1",
+      "runtime/contract.py": "6007315a149b2e0428241b41d77a8b3558ba3c7707ad38e2216f00239fcfaab2",
+      "runtime/fixtures/initial.json": "b29e6b353a7196cf8f15e98feb3f168f2517ad44676c085c8aa21d532f04c8b4"
+    }
+  },
+  "mapping_session": {
+    "dataset": {
+      "metrics": [
+        {
+          "id": "activity",
+          "label": "Activity",
+          "quality": "synthetic",
+          "unit": "events",
+          "value": 0
+        },
+        {
+          "id": "cycles",
+          "label": "Cycles",
+          "quality": "synthetic",
+          "unit": "events",
+          "value": 0
+        },
+        {
+          "id": "commits",
+          "label": "Commits",
+          "quality": "synthetic",
+          "unit": "events",
+          "value": 11
+        },
+        {
+          "id": "audience",
+          "label": "Audience",
+          "quality": "synthetic",
+          "unit": "people",
+          "value": 24
+        },
+        {
+          "id": "unknown",
+          "label": "Unavailable",
+          "quality": "missing",
+          "unit": "events",
+          "value": null
+        }
+      ],
+      "source": "synthetic-demo"
+    },
+    "preset": {
+      "renderer": "signal-bars",
+      "rules": [
+        {
+          "curve": "linear",
+          "gain": 1,
+          "source": "activity",
+          "target": "bar:1"
+        },
+        {
+          "curve": "linear",
+          "gain": 1,
+          "source": "cycles",
+          "target": "bar:2"
+        },
+        {
+          "curve": "linear",
+          "gain": 1,
+          "source": "audience",
+          "target": "bar:3"
+        },
+        {
+          "curve": "linear",
+          "gain": 1,
+          "source": "unknown",
+          "target": "bar:4"
+        }
+      ]
+    },
+    "schema": "aglab-mapping-session/0.1",
+    "timeline": {
+      "rates": {
+        "activity": 5,
+        "audience": 3,
+        "commits": 5,
+        "cycles": 1,
+        "unknown": 0
+      },
+      "tick": 0
+    }
+  },
+  "publication_authorized": false,
+  "schema": "digest-lab-session/0.1"
+}

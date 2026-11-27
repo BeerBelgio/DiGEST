@@ -1,0 +1,232 @@
+"""D2 local synthetic LIVE transactions; process memory only, no disk or network.
+
+Trusted Python caller. A review identifier binds intent to exact bytes; it is
+not authentication. One work/renderer per instance. Persistence is D3.
+"""
+from dataclasses import dataclass, replace
+from threading import Lock
+from uuid import uuid4
+import digest_session as d
+
+MAX_SVG = 6_000_000  # same bound used by the original runtime bundle reader
+MAX_STATE = d.MAX_BYTES
+
+
+class Conflict(ValueError):
+    """Stale or incompatible transaction; no change to confirmed LIVE."""
+
+
+def _id():
+    return uuid4().hex
+
+
+def _revision(n):
+    if type(n) is not int or n < 0:
+        raise ValueError('Expected nonnegative integer revision')
+    return n
+
+
+def _text(s):
+    if type(s) is not str:
+        raise ValueError('Expected string identifier or digest')
+    return s
+
+
+@dataclass(frozen=True, slots=True)
+class _Draft:
+    revision: int
+    base: int
+    session: bytes
+    sha256: str
+    renderer: str
+
+
+@dataclass(frozen=True, slots=True)
+class _Preview:
+    id: str
+    draft: _Draft
+    svg: bytes
+    state: bytes | None
+    target: bytes | None
+    receipt: bytes
+    receipt_sha256: str
+    approval: str | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class _Live:
+    revision: int
+    id: str
+    parent: str | None
+    preview: _Preview
+    confirm_key: tuple
+    receipt: bytes
+
+
+@dataclass(frozen=True, slots=True)
+class _Work:
+    draft_revision: int = 0
+    draft: _Draft | None = None
+    pending: _Preview | None = None
+    live: _Live | None = None
+
+
+def _json(raw):
+    return None if raw is None else d.contract.strict_load(raw)
+
+
+def _continuity(doc, live):
+    """Only continue the current lineage; a different work needs a new instance."""
+    if live is None:
+        return
+    p = live.preview
+    if doc['engine']['renderer'] != p.draft.renderer:
+        raise Conflict('Renderer change requires a separate work')
+    if p.draft.renderer == 'studio37':
+        expected = d.make_anchor(_json(p.target), _json(p.state))
+        if d.canonical(doc['anchor']) != d.canonical(expected):
+            raise Conflict('Anchor must match the confirmed input and memory')
+
+
+def _artifact(p):
+    return {'preview_id': p.id, 'svg': p.svg, 'state': _json(p.state),
+            'input': _json(p.target), 'receipt': _json(p.receipt),
+            'receipt_sha256': p.receipt_sha256}
+
+
+def _snapshot(live):
+    if live is None:
+        return None
+    return {**_artifact(live.preview), 'session': live.preview.draft.session,
+            'revision': live.revision, 'commit_id': live.id, 'parent_commit_id': live.parent,
+            'commit_receipt': _json(live.receipt), 'commit_receipt_sha256': d.digest(live.receipt)}
+
+
+class LiveWork:
+    """Bounded, serial in-process compare-and-set. No persistent guarantees."""
+    def __init__(self):
+        self._id = _id()
+        self._lock = Lock()
+        self._work = _Work()
+
+    def _base(self, live_revision, draft_revision):
+        w = self._work
+        if (_revision(live_revision), _revision(draft_revision)) != (w.live.revision if w.live else 0, w.draft_revision):
+            raise Conflict('Revision changed; fetch current status')
+        return w
+
+    def status(self):
+        with self._lock:
+            w = self._work
+            return {'work_id': self._id, 'live_revision': w.live.revision if w.live else 0,
+                    'draft_revision': w.draft_revision, 'has_draft': w.draft is not None,
+                    'pending_preview_id': w.pending.id if w.pending else None,
+                    'reviewed': bool(w.pending and w.pending.approval)}
+
+    def current(self):
+        with self._lock:
+            return _snapshot(self._work.live)
+
+    def stage(self, data, *, expected_sha256, live_revision, draft_revision):
+        """Import/edit an explicit canonical D1 draft; never promote on import."""
+        with self._lock:
+            w = self._base(live_revision, draft_revision)
+            doc = d.load(data, expected_sha256=expected_sha256)
+            _continuity(doc, w.live)
+            draft = _Draft(w.draft_revision + 1, live_revision, data,
+                           d.digest(data), doc['engine']['renderer'])
+            result = {'draft_revision': draft.revision, 'live_revision': draft.base,
+                      'session_sha256': draft.sha256, 'renderer': draft.renderer}
+            self._work = replace(w, draft_revision=draft.revision, draft=draft, pending=None)
+            return result
+
+    def preview(self, *, live_revision, draft_revision):
+        """Render exact draft once. A valid new attempt invalidates previous approval."""
+        with self._lock:
+            w = self._base(live_revision, draft_revision)
+            if w.draft is None:
+                raise Conflict('No draft')
+            draft = w.draft
+            # Even a failed new render cannot leave an older approval usable.
+            self._work = replace(w, pending=None)
+            w = self._work
+            doc = d.load(draft.session, expected_sha256=draft.sha256)
+            _continuity(doc, w.live)
+            r = d.preview(draft.session, expected_sha256=draft.sha256)
+            svg = r['svg']
+            if type(svg) is not bytes or not 0 < len(svg) <= MAX_SVG:
+                raise ValueError('Invalid or oversized preview output')
+            state = None if r['state'] is None else d.canonical(r['state'])
+            if state is not None and len(state) > MAX_STATE:
+                raise ValueError('Oversized preview state')
+            target = None
+            expected = {'schema': 'digest-lab-preview/0.1', 'session_sha256': draft.sha256,
+                        'mapping_session_sha256': d.digest(d.canonical(doc['mapping_session'])),
+                        'svg_sha256': d.digest(svg), 'state_sha256': None if state is None else d.digest(state),
+                        'renderer': draft.renderer, 'publication_authorized': False}
+            if draft.renderer == 'studio37':
+                plan = d.plan(draft.session, expected_sha256=draft.sha256)
+                target = d.canonical(plan['input'])
+                d.check_state(plan['input'], r['state'])
+                expected.update({k: plan['receipt'][k] for k in ('anchor_sha256', 'input_sha256', 'previous_state_sha256')})
+            elif state is not None:
+                raise ValueError('Stateless preview unexpectedly has memory')
+            if d.canonical(r['receipt']) != d.canonical(expected):
+                raise ValueError('D1 preview receipt mismatch')
+            pid = _id()
+            receipt = d.canonical({'schema': 'digest-local-preview/0.1', 'work_id': self._id,
+                                   'preview_id': pid, 'base_live_revision': draft.base,
+                                   'draft_revision': draft.revision, 'd1_receipt': expected,
+                                   'publication_authorized': False})
+            pending = _Preview(pid, draft, svg, state, target, receipt, d.digest(receipt))
+            result = _artifact(pending)
+            self._work = replace(w, pending=pending)
+            return result
+
+    def _match(self, w, preview_id, receipt_sha256):
+        p = w.pending
+        if p is None or (_text(preview_id), _text(receipt_sha256)) != (p.id, p.receipt_sha256):
+            raise Conflict('Preview or receipt is stale/incorrect')
+        if p.draft != w.draft:
+            raise Conflict('Draft changed')
+        return p
+
+    def review(self, *, preview_id, receipt_sha256, live_revision, draft_revision):
+        """Explicit approval of exact preview bytes; no rendering or LIVE mutation."""
+        with self._lock:
+            w = self._base(live_revision, draft_revision)
+            p = self._match(w, preview_id, receipt_sha256)
+            approved = p if p.approval else replace(p, approval=_id())
+            result = {'approval_id': approved.approval, 'preview_id': p.id,
+                      'receipt_sha256': p.receipt_sha256, 'live_revision': live_revision,
+                      'draft_revision': draft_revision}
+            self._work = replace(w, pending=approved)
+            return result
+
+    def confirm(self, *, preview_id, receipt_sha256, approval_id, live_revision, draft_revision):
+        """Confirm reviewed artifact without rerender. Last exact retry is idempotent."""
+        key = (_text(preview_id), _text(receipt_sha256), _text(approval_id),
+               _revision(live_revision), _revision(draft_revision))
+        with self._lock:
+            w = self._work
+            if w.live is not None and w.live.confirm_key == key:
+                return _snapshot(w.live)
+            w = self._base(live_revision, draft_revision)
+            p = self._match(w, preview_id, receipt_sha256)
+            if p.approval is None or p.approval != approval_id:
+                raise Conflict('Exact review approval required')
+            parent = w.live.id if w.live else None
+            commit_id = _id()
+            receipt = d.canonical({'schema': 'digest-local-commit/0.1', 'work_id': self._id,
+                                   'commit_id': commit_id, 'parent_commit_id': parent,
+                                   'revision': live_revision + 1, 'base_live_revision': live_revision,
+                                   'draft_revision': draft_revision, 'approval_id': approval_id,
+                                   'preview_id': p.id, 'preview_receipt_sha256': p.receipt_sha256,
+                                   'session_sha256': p.draft.sha256, 'svg_sha256': d.digest(p.svg),
+                                   'state_sha256': None if p.state is None else d.digest(p.state),
+                                   'publication_authorized': False})
+            live = _Live(live_revision + 1, commit_id, parent, p, key, receipt)
+            result = _snapshot(live)
+            # Single replacement under lock; no file IO or partial multi-object write.
+            self._work = replace(w, draft=None, pending=None, live=live)
+            return result

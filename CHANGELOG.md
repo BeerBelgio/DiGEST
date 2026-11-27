@@ -37,3 +37,8 @@
 - Introduce the common D1 Python session interface for Signal Bars and Studio37, preserving the experimental canonical transport and explicit anchors; no browser or LIVE writer change.
 - Preserve the exact pinned renderer, mapping, launcher and runtime resources. Add integrated regression tests and an explicitly invoked full Studio37 preview gate.
 - Echo integration tests 16/16 and five sealed session comparisons PASS; original isolated full renderer gate 9/9 PASS on M5 (Codex). Integrated Studio37 preview acceptance remains open pending targeted execution on the complete verified runtime. No FINAL, oracle waiver, DataBrag integration or release.
+
+## 0.5.0 — 27 Nov 2026 (STAGING / PRIVATE / PARTIAL)
+- Consolidate the exact D2 local synthetic confirmation candidate, tests and five sealed synthetic sessions. Revision-bound stage/preview/review/confirm, latest retry idempotence, exact approved bytes, explicit memory continuity and isolated works.
+- D2a 28/28 PASS (Echo); D2b-R1 2/2 methods, five real Studio37 previews PASS (Codex M5). D2b first attempt BLOCKED on missing venv, new dedicated PSF 3.13.17 arm64 venv qualified with 14 pinned wheel hashes. D1 integrated acceptance completed on PR #4; no duplicate test count.
+- Repository-layout regression 28/28 PASS (Echo, exact local subset); no source changes to accepted D2, D1, renderer, web or launcher. No persistent LIVE, new UI, acquisition, historical oracle PASS or release.
