@@ -25,3 +25,7 @@ The preceding sections are historical design checkpoints. The owner-approved [de
 ## D1 integration candidate — 26 November 2026
 
 See [D1 session interface and acceptance](SESSION-D1.md). The new Python-only module implements canonical session transport, explicit Studio37 input/state anchors, pure plans and preview dispatch. This does not replace the original web mapping path. D1 isolated and native component evidence is retained; integrated full preview gate is separate. D2 confirmation, D3 persistence and D4 integrated acceptance are still open. No real LIVE writer, library UI, acquisition or publication.
+
+## D1 closeout and D2 consolidation — 27 November 2026
+
+D1 integrated acceptance PASS at PR #4, main `d4975dd6833202186f7cb7142dd2aef408b4153d`. D2 local in-memory confirmation candidate accepted offline and on M5, see [D2 interface](LIVE-D2.md); no rerender during commit, immutable preview bytes and revision-bound approval, explicit state continuity. This does not change the legacy UI or LIVE DEMO. D3a/b persistence remain separate private candidates; D3c recovery/export, D4 integrated acceptance and E/F still separate. Original Native Gate BLOCKED / oracle NOT_RUN / development-only deferral unchanged.

@@ -32,3 +32,7 @@ python -B -m unittest discover -s tests -p full_session_gate.py -v
 The second command checks the common API with five actual SVG renders in two methods (seek 0→50→0→50 and retained history compared to tick zero); compares to independent historical/native receipts. Do not equate missing prerequisite or mocks with success. Original XML/raster oracle remains BLOCKED / NOT_RUN / DEFERRED for development only.
 
 D1 integration review stays open until this gate and relevant baseline regressions pass on the exact candidate. Keep old 0.3.2 baseline for rollback; revert this additive change if necessary. D2 preview confirmation, D3 persistence and D4 integrated acceptance are separate; no storage/commit tests or guarantees yet. E0 remains a design study, not a Chronicle adapter. No new DES writes, Actions or release authorized by this document.
+
+## Integrated D1 closeout — 26 November 2026
+
+The open integrated preview gate above is historical. Codex M5 PSF Python 3.13.17 arm64, exact PR #4 head `45b13edba15bde284f1f0e930b0cefcd23854e79`: 26/26 main tests (includes 16 D1), 2/2 full preview methods, five Studio37 renders, exit 0, no skip. Dossier SHA-256 `464c34820e2ecca44e01ec5ffc4ebad96aafbbcd96c71190defc56b0e9c71e81`. Owner merge `d4975dd6833202186f7cb7142dd2aef408b4153d`, tree `8a8bb37377ef2e53b69e8d4281c5471cf14ba22a` verified identical to native head by DES. D1 DONE in that scope. No new browser/portability/FINAL or oracle acceptance.
