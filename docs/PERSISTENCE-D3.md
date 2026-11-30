@@ -38,3 +38,7 @@ PYTHONPATH="$PWD:$PWD/tests" "$PY" -B -m unittest full_d2_gate full_d3b_gate ful
 For the exact accepted targeted suite, replace the first command's discovery arguments with test_digest_live test_digest_store test_digest_durable test_digest_recovery test_digest_confirmation_contract. SIGKILL tests operate on temporary test directories only. Do not equate process termination tests with blackout/disc-failure certification. Original XML/raster oracle remains BLOCKED / NOT_RUN / DEFERRED for D/E/F private development only. No FINAL or distribution.
 
 D3c2 advisory retention and persistent Genesis Origin are not included. E1 provenance/watermarks, E2 creative evolution and D4 are separate. No schema migration or automatic activation. Roll back software by reverting the D3 integration to 0.5.0; preserve any created archives independently, since 0.5.0 does not implement persistent reopen.
+
+## 0.7.0 continuation — Genesis Origin
+
+The preceding 0.6.0 description and evidence are retained as historical scope. [Genesis Origin](GENESIS-ORIGIN.md) adds explicit origin-aware creation and fork APIs, archive 0.2 and exact recovery of origin metadata. Legacy archive 0.1 and create() remain supported; no silent migration. The old detached inspect_previous salvage rejects 0.2. D3c2 advisory retention and D4 acceptance remain separate. PUBLIC / STAGING source distribution does not certify the historical XML/raster oracle or activate LIVE.

@@ -1,12 +1,13 @@
 """D3b isolated durable D2 coordinator. Trusted local POSIX files only.
 
-Uses the explicit D2 prepared-confirmation interface; D3a remains unchanged.
+Uses the explicit D2 prepared-confirmation interface and versioned origin envelope.
 No publication or automatic recovery.
 """
 from threading import RLock
 import digest_session as d
 import digest_live as l
 import digest_store as s
+import digest_origin as g
 
 
 class ReconciliationRequired(l.Conflict):
@@ -32,6 +33,8 @@ class DurableWork:
         self._archive_sha256 = archive_sha256
         self._lock = RLock()
         self._pending = None
+        self._origin_intent = None
+        self._origin = None
 
     @classmethod
     def create(cls, directory):
@@ -41,6 +44,35 @@ class DurableWork:
         if store.read() is not None:
             raise l.Conflict('Archive already exists')
         return cls(store, l.LiveWork(), None)
+
+    @classmethod
+    def create_genesis(cls, directory):
+        """Explicit origin-aware root; legacy create remains unchanged during staging."""
+        w=cls.create(directory)
+        w._origin_intent=g.intent(w._work.status()['work_id'])
+        w._work._origin_intent_sha256=g.sha(w._origin_intent)
+        return w
+
+    @classmethod
+    def create_fork(cls, directory, raw, *, expected_sha256, revision):
+        """Validate exact source bytes, then stage the selected immutable fork draft."""
+        import digest_recovery as r
+        plan=r.genesis_fork_plan(raw,expected_sha256=expected_sha256,revision=revision)
+        w=cls.create(directory)
+        w._origin_intent=g.intent(w._work.status()['work_id'],plan['source'])
+        w._work._origin_intent_sha256=g.sha(w._origin_intent)
+        w.stage(plan['draft'],expected_sha256=d.digest(plan['draft']),live_revision=0,draft_revision=0)
+        return w
+
+    def origin_intent(self):
+        """Detached proposal for explicit review before any commit."""
+        with self._lock:
+            return None if self._origin_intent is None else d.contract.strict_load(d.canonical(self._origin_intent))
+
+    def origin(self):
+        """Detached immutable origin; None until first confirmed durable commit."""
+        with self._lock:
+            return None if self._origin is None else d.contract.strict_load(d.canonical(self._origin))
 
     @classmethod
     def open(cls, directory):
@@ -53,7 +85,10 @@ class DurableWork:
         ack = store.save(record['current'], expected_archive_sha256=record['archive_sha256'])
         if ack != {'archive_sha256':record['archive_sha256'],'changed':False}:
             raise ReconciliationRequired('Archive changed during open')
-        return cls(store, work, ack['archive_sha256'])
+        w=cls(store, work, ack['archive_sha256'])
+        w._origin=record.get('origin')
+        if w._origin is not None: w._origin_intent=w._origin['intent']
+        return w
 
     def _ready(self):
         if self._pending is not None:
@@ -72,6 +107,10 @@ class DurableWork:
     def stage(self, *args, **kwargs):
         with self._lock:
             self._ready()
+            if self._origin_intent is not None and self._origin is None and self._origin_intent['source'] is not None:
+                data=args[0] if args else kwargs.get('data')
+                if type(data) is not bytes or d.digest(data)!=self._origin_intent['source']['draft_sha256']:
+                    raise l.Conflict('First fork draft must match verified source plan')
             return self._work.stage(*args, **kwargs)
 
     def preview(self, **kwargs):
@@ -84,9 +123,10 @@ class DurableWork:
             self._ready()
             return self._work.review(**kwargs)
 
-    def _adopt(self, proposal, archive_sha256):
+    def _adopt(self, proposal, archive_sha256, origin):
         self._work.adopt_confirmation(proposal)
         self._archive_sha256 = archive_sha256
+        self._origin = origin
         self._pending = None
 
     def confirm(self, **kwargs):
@@ -95,17 +135,21 @@ class DurableWork:
             old = self._work.current()
             proposal = self._work.prepare_confirmation(**kwargs)
             snapshot = proposal.snapshot()
+            origin=self._origin
+            if old is None and self._origin_intent is not None:
+                origin=g.finalize(self._origin_intent,snapshot)
             if snapshot == old:
                 expected = self._archive_sha256
             else:
-                expected = d.digest(s.archive(s.seal(snapshot), None if old is None else s.seal(old)))
-            self._pending = (proposal, expected)
+                expected = d.digest(s.archive(s.seal(snapshot), None if old is None else s.seal(old), origin=origin))
+            self._pending = (proposal, expected, origin)
             # Pending set BEFORE any I/O. Any exception (including interruption)
             # retains it. No retry through confirm until reconcile explicitly.
-            ack = self._store.save(snapshot, expected_archive_sha256=self._archive_sha256)
+            extra={} if self._origin_intent is None else {'origin_intent':self._origin_intent}
+            ack = self._store.save(snapshot, expected_archive_sha256=self._archive_sha256, **extra)
             if ack['archive_sha256'] != expected:
                 raise ReconciliationRequired('Unexpected acknowledged archive')
-            self._adopt(proposal, expected)
+            self._adopt(proposal, expected, origin)
             return snapshot
 
     def reconcile(self):
@@ -118,14 +162,14 @@ class DurableWork:
         with self._lock:
             if self._pending is None:
                 raise l.Conflict('No pending save outcome')
-            proposal, expected = self._pending
+            proposal, expected, origin = self._pending
             record = self._store.read()
             actual = None if record is None else record['archive_sha256']
             if actual == expected and record is not None and record['current'] == proposal.snapshot():
                 ack = self._store.save(record['current'], expected_archive_sha256=actual)
                 if ack != {'archive_sha256':actual,'changed':False}:
                     raise ReconciliationRequired('Archive changed during reconciliation')
-                self._adopt(proposal, actual)
+                self._adopt(proposal, actual, origin)
                 return {'outcome':'CONFIRMED','archive_sha256':actual,'current':self.current()}
             if actual == self._archive_sha256 and (None if record is None else record['current']) == self._work.current():
                 self._work.discard_confirmation(proposal)
