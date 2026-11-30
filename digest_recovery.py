@@ -165,8 +165,8 @@ def e1_fork_plan(raw, *, expected_sha256, revision, expected_latest_revision):
         raise RecoveryConflict('Retained E1 Signal Bars revision required')
     historical=selected['receipt']['e1_binding']; latest=c['receipt']['e1_binding']
     # Defer recursive E1 lineage rather than conflate inherited floor ownership.
-    if 'e1_fork' in origin['intent']:
-        raise RecoveryConflict('Nested E1 fork HOLD')
+    if 'e1_fork' in origin['intent'] or 'e2b_pin' in origin['intent']:
+        raise RecoveryConflict('Nested or fixed mapping E1 fork HOLD')
     draft=selected['session'];floor=e.metadata(latest)
     e.observed_follows(historical,floor,c['revision']-revision)
     source={'source_archive_sha256':expected_sha256,'source_work_id':selected['receipt']['work_id'],

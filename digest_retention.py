@@ -70,6 +70,8 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
             if wid in origins and origins[wid]!=origin_sha:
                 conflicts.add(wid)
             origins[wid]=origin_sha
+            if origin is not None and 'e2b_pin' in origin['intent']:
+                issue(n,'FIXED_MAPPING_RETENTION_NOT_QUALIFIED')
             mode='e1_binding' in c['receipt']
             artistic=mode and c['receipt']['d1_receipt']['renderer']=='studio37'
             mode_key=(mode,artistic)
