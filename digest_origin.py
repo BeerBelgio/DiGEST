@@ -19,11 +19,14 @@ def hexval(v, n=64):
 def sha(obj): return d.digest(d.canonical(obj))
 
 
-def intent(work_id, source=None, *, e1_fork=None, e2a_fork=None):
+def intent(work_id, source=None, *, e1_fork=None, e2a_fork=None, e2b_pin=None):
     out={'schema':'digest-genesis-intent/0.1','work_id':work_id,'source':source,'publication_authorized':False}
     if e1_fork is not None:out.update(schema='digest-genesis-intent/0.2-experimental',e1_fork=e1_fork)
     require(e1_fork is None or e2a_fork is None,'Mutually exclusive fork modes')
     if e2a_fork is not None:out.update(schema='digest-genesis-intent/0.3-stateful-fork-experimental',e2a_fork=e2a_fork)
+    if e2b_pin is not None:
+        require(source is None and e1_fork is None and e2a_fork is None,'Fixed mapping root only')
+        out.update(schema='digest-genesis-intent/0.4-fixed-mapping-experimental',e2b_pin=e2b_pin)
     validate_intent(out)
     return d.contract.strict_load(d.canonical(out))
 
@@ -32,10 +35,14 @@ def validate_intent(i):
     require(type(i) is dict,'Origin intent object')
     fork=i.get('schema')=='digest-genesis-intent/0.2-experimental'
     artistic=i.get('schema')=='digest-genesis-intent/0.3-stateful-fork-experimental'
-    exact(i,'schema work_id source publication_authorized'+(' e1_fork' if fork else ' e2a_fork' if artistic else ''))
-    require((fork or artistic or i['schema']=='digest-genesis-intent/0.1') and i['publication_authorized'] is False,'Origin schema')
+    mapped=i.get('schema')=='digest-genesis-intent/0.4-fixed-mapping-experimental'
+    exact(i,'schema work_id source publication_authorized'+(' e1_fork' if fork else ' e2a_fork' if artistic else ' e2b_pin' if mapped else ''))
+    require((fork or artistic or mapped or i['schema']=='digest-genesis-intent/0.1') and i['publication_authorized'] is False,'Origin schema')
     hexval(i['work_id'],32)
     p=i['source']
+    if mapped:
+        import digest_mapping_binding as m
+        require(p is None,'Fixed mapping root only');m.validate_pin(i['e2b_pin'])
     if p is None:
         require(not fork and not artistic,'E1 fork source required');return
     exact(p,'source_archive_sha256 source_work_id source_revision source_commit_id source_commit_receipt_sha256 source_session_sha256 source_svg_sha256 source_state_sha256 source_origin_sha256 draft_sha256')
@@ -113,4 +120,8 @@ def validate(o, snapshots):
             else:
                 anchor=d.load(snap['session'],expected_sha256=d.digest(snap['session']))['anchor']
                 b.check_floor(f['artistic_floor'],b.floor(anchor['state']))
+        import digest_mapping_binding as m
+        bound=snap['receipt'].get('e1_binding',{})
+        require(('e2b_pin' in i)==(bound.get('schema')==m.SCHEMA),'Mapping origin mode mismatch')
+        if 'e2b_pin' in i:m.check_pin(bound,i['e2b_pin'])
         if n==2: require(snap['parent_commit_id']==c['commit_id'],'Genesis parent mismatch')

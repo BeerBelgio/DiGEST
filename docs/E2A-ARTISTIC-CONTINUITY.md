@@ -27,3 +27,7 @@ PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_ingress test_e1b test
 ```
 
 Native `full_e2a_c1_gate` and `full_e2a_c2_gate` require the verified SVG environment and fonts, and `E2A_BASELINE` pointing to the exact pinned 0.10.0 checkout for the old-reader check. The original D4 gate is unchanged and invoked separately as `full_d4_gate`. Historical XML/raster oracle remains BLOCKED / NOT_RUN. No real data, automatic update, UI, production Garden, LIVE, FINAL or INDEX integration. E2b remains separate.
+
+## Historical E2a closeout
+
+PR #12 merged on 30 November 2026 at `8092e33c3e0e39431e4432416e362babc2e6b8fb`, tree `05ff44a62b22cca9c18cca63b7f985d0a337408a`. The final D4 Intel SVG regression on that candidate passed 1/1 (31.667 s), external log SHA-256 `f643109609f0c97e3413d34a2b55ef2dec682b873222442c4ca121db2a4d4ca5`; this supersedes the preparation-time NOT_RUN status above and is not a D4 rerun on 0.12.0. See the separate [E2b contract](E2B-FIXED-MAPPING-PROVENANCE.md) for fixed author mapping. E2a lifecycle contracts are unchanged.

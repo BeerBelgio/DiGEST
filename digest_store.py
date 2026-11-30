@@ -91,7 +91,10 @@ def validate(r):
     require(d.canonical(p['d1_receipt'])==d.canonical(expected),'D1 receipt mismatch')
     if 'e1_binding' in p:
         import digest_e1_binding as e
-        if renderer == 'studio37':
+        import digest_mapping_binding as m
+        if p['e1_binding'].get('schema')==m.SCHEMA:
+            m.validate(p['e1_binding'],session,svg,expected,state=r['state'],base_revision=n-1)
+        elif renderer == 'studio37':
             import digest_stateful_binding as sb
             sb.validate(p['e1_binding'],session,svg,expected,state=r['state'],base_revision=n-1)
         else:
@@ -119,7 +122,9 @@ def follows(a,b,origin=None):
     if x is not None:
         import digest_e1_binding as e
         floor=None if origin is None else origin['intent'].get('e1_fork')
-        e.follows(floor['floor'] if floor is not None and a['revision']==1 else x,y)
+        import digest_mapping_binding as m
+        if m.SCHEMA in (x.get('schema'),y.get('schema')):m.follows(x,y)
+        else:e.follows(floor['floor'] if floor is not None and a['revision']==1 else x,y)
     if old['engine']['renderer']=='studio37':
         require(d.canonical(new['anchor'])==d.canonical(d.make_anchor(a['input'],a['state'])),'Broken memory continuity')
 
@@ -155,7 +160,7 @@ def parse_envelope(raw):
             require(not (('e1_fork' in intent and stateful) or ('e2a_fork' in intent and not stateful)),'Fork renderer mismatch')
             require((intent['source'] is None)==(not bool({'e1_fork','e2a_fork'} & intent.keys())),'Explicit E1 fork intent required')
             for x in (c,p):
-                if x is not None and stateful:
+                if x is not None and stateful and 'e2b_pin' not in intent:
                     require(x['receipt']['e1_binding']['schema']==(sb.FORK_SCHEMA if x['revision']==1 and 'e2a_fork' in intent else sb.SCHEMA),'Stateful fork origin mismatch')
             for x in (c,p):
                 if x is not None and x['revision']==1 and 'e1_fork' not in origin['intent']:

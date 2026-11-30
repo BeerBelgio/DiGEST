@@ -126,6 +126,7 @@ class LiveWork:
         self._e1_enabled = False
         self._e1_floor = None
         self._e2a_fork_source = None
+        self._e2b_pin = None
 
     def _base(self, live_revision, draft_revision):
         w = self._work
@@ -167,7 +168,7 @@ class LiveWork:
         """Explicit synthetic-only E1 proposal. No disk or confirmed watermark update."""
         import digest_e1_binding as e
         with self._lock:
-            if not self._e1_enabled or self._origin_intent_sha256 is None:
+            if self._e2b_pin is not None or not self._e1_enabled or self._origin_intent_sha256 is None:
                 raise Conflict('Explicit E1 Genesis required')
             w = self._base(live_revision, draft_revision)
             if (self._e1_floor is not None or self._e2a_fork_source is not None) and w.live is None:
@@ -181,13 +182,21 @@ class LiveWork:
         """Explicit manual Studio37 proposal on an E1 root or confirmed historical fork; no implicit upgrade."""
         import digest_stateful_binding as e
         with self._lock:
-            if not self._e1_enabled or self._origin_intent_sha256 is None or self._e1_floor is not None:
+            if self._e2b_pin is not None or not self._e1_enabled or self._origin_intent_sha256 is None or self._e1_floor is not None:
                 raise Conflict('Explicit E1 root required; stateful fork HOLD')
             w = self._base(live_revision, draft_revision)
             if self._e2a_fork_source is not None and w.live is None:
                 raise Conflict('First historical fork draft is fixed')
             data, metadata = e.prepare(_snapshot(w.live), **source)
             return self._stage(w, data, d.digest(data), live_revision, metadata)
+
+    def stage_e2b(self, *, live_revision, draft_revision, **source):
+        import digest_mapping_binding as m
+        with self._lock:
+            if self._e2b_pin is None:raise Conflict('Explicit fixed mapping Genesis required')
+            w=self._base(live_revision,draft_revision)
+            data,metadata=m.prepare(_snapshot(w.live),expected_pin=self._e2b_pin,**source)
+            return self._stage(w,data,d.digest(data),live_revision,metadata)
 
     def preview(self, *, live_revision, draft_revision):
         """Render exact draft once. A valid new attempt invalidates previous approval."""
@@ -232,7 +241,11 @@ class LiveWork:
             if self._e1_enabled:
                 import digest_e1_binding as e
                 if draft.e1_metadata is None: raise Conflict('Missing E1 metadata')
-                if draft.renderer == 'studio37':
+                if self._e2b_pin is not None:
+                    import digest_mapping_binding as m
+                    extra['e1_binding']=m.bind(draft.e1_metadata,draft.session,svg,expected,state=r['state'],base_revision=draft.base)
+                    m.check_pin(extra['e1_binding'],self._e2b_pin)
+                elif draft.renderer == 'studio37':
                     import digest_stateful_binding as sb
                     if historical is not None:
                         extra['e1_binding']=sb.fork_binding(historical)
@@ -362,6 +375,10 @@ class LiveWork:
         w = cls()
         w._id = c['work_id']
         w._e1_enabled = 'e1_binding' in p
+        if w._e1_enabled:
+            import digest_mapping_binding as m
+            bound=p['e1_binding']
+            if bound.get('schema')==m.SCHEMA:w._e2b_pin=m.pin(bound['preset'],bound['dataset']['source']['instance'])
         if 'origin_binding' in p:
             w._origin_intent_sha256 = p['origin_binding']['intent_sha256']
         w._work = _Work(draft_revision=draft.revision, live=live)

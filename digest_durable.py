@@ -60,6 +60,21 @@ class DurableWork:
         w._work._e1_enabled=True
         return w
 
+    @classmethod
+    def create_e2b(cls,directory,*,preset,source_instance):
+        import digest_mapping_binding as m
+        pin=m.pin(preset,source_instance)
+        w=cls.create(directory)
+        w._origin_intent=g.intent(w._work.status()['work_id'],e2b_pin=pin)
+        w._work._origin_intent_sha256=g.sha(w._origin_intent)
+        w._work._e1_enabled=True;w._work._e2b_pin=pin
+        return w
+
+    def stage_e2b(self,**source):
+        with self._lock:
+            self._ready()
+            return self._work.stage_e2b(**source)
+
     def stage_e1(self, **source):
         with self._lock:
             self._ready()
@@ -142,6 +157,7 @@ class DurableWork:
         if w._origin is not None:
             w._origin_intent=w._origin['intent']
             if 'e1_fork' in w._origin_intent:w._work._e1_floor=w._origin_intent['e1_fork']['floor']
+            if 'e2b_pin' in w._origin_intent:w._work._e2b_pin=w._origin_intent['e2b_pin']
         return w
 
     def _ready(self):
