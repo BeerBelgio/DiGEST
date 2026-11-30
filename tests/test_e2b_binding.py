@@ -106,7 +106,7 @@ class Binding(unittest.TestCase):
         z=deepcopy(x);z['receipt']['e1_binding']=bound(y);z['receipt_sha256']=d.digest(d.canonical(z['receipt']));z['commit_receipt']['preview_receipt_sha256']=z['receipt_sha256'];z['commit_receipt_sha256']=d.digest(d.canonical(z['commit_receipt']))
         origin=deepcopy(w.origin());origin['first_commit_receipt']=z['commit_receipt'];raw=s.archive(s.seal(z),None,origin=origin)
         with self.assertRaisesRegex(ValueError,'Fixed mapping origin mismatch'):s.parse(raw)
-    def test_recovery_and_fork_retention_hold(self):
+    def test_recovery_legacy_fork_hold_and_retention_review(self):
         for name,p in [('bars',self.bars),('studio',self.studio)]:
             w=self.work(name,p);x,_=commit(w,self.v,p);raw=self.raw(name);h=d.digest(raw);dest=self.folder(name+'-restore')
             r.restore_copy(raw,dest,expected_sha256=h,expected_work_id=x['receipt']['work_id'],expected_revision=1,source_retired=True)
@@ -115,7 +115,7 @@ class Binding(unittest.TestCase):
             for f in (r.e1_fork_plan,r.e2a_fork_plan):
                 with self.assertRaises(ValueError):f(raw,expected_sha256=h,revision=1,expected_latest_revision=1)
             with self.assertRaises(ValueError):r.genesis_fork_plan(raw,expected_sha256=h,revision=1)
-            backups=self.folder(name+'-backups');r.export_file(raw,backups/'a.json',expected_sha256=h);plan=q.plan(backups,[{'name':'a.json','sha256':h,'pinned':True}])['body'];self.assertEqual(plan['status'],'HOLD');self.assertEqual((backups/'a.json').read_bytes(),raw)
+            backups=self.folder(name+'-backups');r.export_file(raw,backups/'a.json',expected_sha256=h);plan=q.plan(backups,[{'name':'a.json','sha256':h,'pinned':True}])['body'];self.assertEqual(plan['status'],'REVIEW');self.assertEqual((backups/'a.json').read_bytes(),raw)
     def test_invalid_source_and_unit(self):
         w=self.work('bars',self.bars);v=deepcopy(self.v);v['metrics'][0]['unit']='events'
         with self.assertRaises(ValueError):stage(w,v,self.bars)

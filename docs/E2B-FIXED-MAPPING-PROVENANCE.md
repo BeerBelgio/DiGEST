@@ -27,3 +27,7 @@ PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_ingress test_e1b test
 ```
 
 Native `full_e2b_binding_gate` needs the qualified SVG environment, exact fonts, and `E2B_BASELINE` pointing to the pinned 0.11.0 checkout for old-reader rejection. Private logs, fixture bytes and fonts are not part of the public tree.
+
+## Historical E2b closeout
+
+PR #13 merged on 30 November 2026 at `b8d7487ed41615b437b7b6fd3a03b6b596d5b261`, tree `475ecc94314c409fb35137acedee281354fd10e7`. Final D4 Intel SVG regression on that candidate passed 1/1 (31.449 s), external log SHA-256 `e2debd6a2418ccc586320e6445e01aa90f6769208c06cef8779d25a317351261`. This supersedes its preparation-time NOT_RUN, not a D4 rerun on 0.13.0. The scoped fixed-mapping fork and retention HOLD above is superseded by [E2c](E2C-MAPPING-LIFECYCLE.md); no preset editing or migration. Historical evidence is preserved.

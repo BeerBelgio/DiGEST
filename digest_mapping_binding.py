@@ -9,6 +9,8 @@ import digest_stateful_binding as sb
 from e2b_mapping import compile_plan, MAX_PRESET_BYTES, SCHEMA as PRESET_SCHEMA
 
 SCHEMA='digest-e1-binding/0.4-fixed-mapping-experimental'
+FORK_SCHEMA='digest-e1-binding/0.5-fixed-mapping-fork-experimental'
+SCHEMAS=(SCHEMA,FORK_SCHEMA)
 EVIDENCE='digest-fixed-mapping-evidence/0.1-experimental'
 
 
@@ -30,7 +32,7 @@ def validate_pin(p):
 
 def check_pin(binding, expected):
     validate_pin(expected)
-    c.check(binding.get('schema')==SCHEMA and pin(binding['preset'],binding['dataset']['source']['instance'])==expected,'Fixed mapping origin mismatch')
+    c.check(binding.get('schema') in SCHEMAS and pin(binding['preset'],binding['dataset']['source']['instance'])==expected,'Fixed mapping origin mismatch')
 
 
 def _interpret(report, anchor, base):
@@ -91,6 +93,8 @@ def bind(metadata,session,svg,receipt,*,state,base_revision):
 
 
 def validate(binding,session,svg,receipt,*,state,base_revision):
+    if binding.get('schema')==FORK_SCHEMA:
+        return validate_fork(binding,session,svg,receipt,state=state,base_revision=base_revision)
     c.shaped(binding,'schema','dataset','preset','plan','watermark','interpretation','evidence_sha256','publication_authorized')
     c.check(binding['publication_authorized'] is False,'Publication forbidden')
     meta={k:v for k,v in binding.items() if k not in ('evidence_sha256','publication_authorized')}
@@ -100,5 +104,31 @@ def validate(binding,session,svg,receipt,*,state,base_revision):
 
 
 def follows(a,b):
-    c.check(a.get('schema')==b.get('schema')==SCHEMA,'Mapping mode change forbidden')
+    c.check(a.get('schema') in SCHEMAS and b.get('schema')==SCHEMA,'Mapping mode change forbidden')
     c.check(c.canonical(a['preset'])==c.canonical(b['preset']) and a['dataset']['source']==b['dataset']['source'],'Fixed mapping continuity')
+
+
+def historical_binding(binding):
+    return {**{k:binding[k] for k in ('dataset','preset','plan','watermark','interpretation','publication_authorized')},
+            'schema':SCHEMA,'evidence_sha256':binding['historical_evidence_sha256']}
+
+
+def fork_binding(snapshot):
+    old=snapshot['receipt']['e1_binding'];c.check(old['schema']==SCHEMA,'Root mapping source required')
+    meta={**old,'schema':FORK_SCHEMA,'source_revision':snapshot['revision'],'historical_evidence_sha256':old['evidence_sha256']}
+    meta.pop('evidence_sha256')
+    return {**meta,'evidence_sha256':c.sha(c.canonical(meta))}
+
+
+def validate_fork(binding,session,svg,receipt,*,state,base_revision):
+    c.shaped(binding,'schema','dataset','preset','plan','watermark','interpretation','evidence_sha256','publication_authorized','source_revision','historical_evidence_sha256')
+    n=binding['source_revision'];c.check(base_revision==0 and type(n) is int and n>0 and binding['publication_authorized'] is False,'Historical fork is first revision only')
+    validate(historical_binding(binding),session,svg,receipt,state=state,base_revision=n-1)
+    raw=c.canonical({k:v for k,v in binding.items() if k!='evidence_sha256'})
+    c.check(c.sha(raw)==binding['evidence_sha256'],'Mapping fork digest');return raw
+
+
+def observed_follows(old,new,gap):
+    c.check(type(gap) is int and gap>0,'Observed gap')
+    follows(old['receipt']['e1_binding'],new['receipt']['e1_binding'])
+    if old['state'] is not None:sb.observed_follows(old,new,gap)
