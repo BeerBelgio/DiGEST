@@ -9,7 +9,7 @@
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.8.0 · PUBLIC / STAGING / PARTIAL** — 30 November 2026. Experimental source distribution authorized by BeerBelgio; not a FINAL release. D3 provides synthetic local persistence and recovery as a Python library, including opt-in Genesis Origin and advisory backup retention. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner-approved separate SVG distribution gate permits experimental PUBLIC / STAGING distribution after the distribution checks; it does not certify raster output, FINAL or LIVE. The original development-only deferral and its evidence remain recorded in [Native Gate](docs/NATIVE-GATE.md). The independent HTML probe retains version 0.3.1.
+**0.9.0 · PUBLIC / STAGING / PARTIAL** — 30 November 2026. Experimental source distribution authorized by BeerBelgio; not a FINAL release. Phase D local synthetic lifecycle acceptance is complete, including opt-in Genesis Origin and advisory backup retention; see [D4 acceptance](docs/ACCEPTANCE-D4.md). The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner-approved separate SVG distribution gate permits experimental PUBLIC / STAGING distribution after the distribution checks; it does not certify raster output, FINAL or LIVE. The original development-only deferral and its evidence remain recorded in [Native Gate](docs/NATIVE-GATE.md). The independent HTML probe retains version 0.3.1.
 
 DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Spathiphyllum / Studio 37 is the original botanical generative system by BeerBelgio. The source distribution includes the base system, its historical example counters and original botanical configuration, not the production Garden checkpoints, non-approved real datasets or production botanical memory. Users may supply their own inputs within the current experimental contracts. Historical demos preserve the BeerBelgio graphic claim as artistic provenance, without granting independent brand rights. Signal Bars is a stateless technical probe.
 
@@ -99,7 +99,7 @@ The new [session interface](docs/SESSION-D1.md) combines the stateless and state
 
 ## D2 local confirmation (Python only)
 
-The [D2 interface](docs/LIVE-D2.md) binds draft, preview, approval and commit to the current revisions and preserves exact approved bytes, without a second render. This is a separate in-memory synthetic work, not the existing LIVE DEMO or legacy workbench. Closing an in-memory work loses unpersisted work. D3 adds an opt-in persistent coordinator; D4 integrated acceptance remains separate.
+The [D2 interface](docs/LIVE-D2.md) binds draft, preview, approval and commit to the current revisions and preserves exact approved bytes, without a second render. This is a separate in-memory synthetic work, not the existing LIVE DEMO or legacy workbench. Closing an in-memory work loses unpersisted work. D3 adds an opt-in persistent coordinator; D4 integrated acceptance passed on the exact 0.8.0 baseline with the two tests now retained in 0.9.0.
 
 ## D3 local persistence and recovery (Python only)
 
@@ -115,6 +115,6 @@ The [D3 interface](docs/PERSISTENCE-D3.md) adds an explicit prepared-confirmatio
 
 ## Development priorities
 
-Future development covers the synthetic local lifecycle (D), source-neutral data exchange and consumer development (E), then Playground and creative work (F). Genesis Origin and D3c2 advisory retention are available as explicit Python APIs; D4 integrated acceptance remains next. Each implementation retains its own acceptance scope. No production Garden changes, automatic updates or LIVE migration are implied by this source distribution.
+Phase D is complete within its local synthetic acceptance scope. Next: source-neutral data exchange and consumer development (E), then Playground and creative work (F). Genesis Origin and D3c2 advisory retention are available as explicit Python APIs. D4 evidence is retained in [D4 acceptance](docs/ACCEPTANCE-D4.md). Each implementation retains its own acceptance scope. No production Garden changes, automatic updates or LIVE migration are implied by this source distribution.
 
 See [NOTICE](NOTICE.md) and [OUTPUT-TERMS.md](OUTPUT-TERMS.md) for licensing and output attribution. Historical laboratory materials retain their original working title and version. The first Git commit's manifest listed `.gitignore` before the file was restored at bootstrap (see CHANGELOG); this historical discrepancy is retained rather than rewriting the original commit.

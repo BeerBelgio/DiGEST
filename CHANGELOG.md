@@ -58,3 +58,7 @@
 - Integrate the exact D3c2 R1 advisory retention planner and its tests; protect all copies of recent/pinned revisions and compare observed persistent Genesis origins. Plan schema 0.2 includes origin_sha256 (null for legacy). No change to archive schemas or existing runtime.
 - R1 accepted on M5: 24/24 focused regressions and 1/1 native Studio37 gate (three previews); original dossier verified externally. See docs/RETENTION.md.
 - No automatic cleanup, catalog persistence, full lineage proof, D4 acceptance, historical XML/raster qualification, LIVE activation or release.
+
+## 0.9.0 - 30 Nov 2026 (PUBLIC / STAGING / PARTIAL)
+- Consolidate Phase D acceptance: retain the exact D4 R1 stateless and stateful lifecycle tests, without changing product code. Native M5 1/1 + 1/1 PASS on the pinned 0.8.0 baseline plus these two test files; Linux stateless 1/1 PASS. See docs/ACCEPTANCE-D4.md.
+- Evidence is carried forward by file and tree identity, not by claiming a new native execution. Local synthetic POSIX scope only; historical XML/raster oracle remains BLOCKED / NOT_RUN. No real data, LIVE activation, release, tag, or portability/power-loss certification.
