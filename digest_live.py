@@ -195,6 +195,7 @@ class LiveWork:
         with self._lock:
             if self._e2b_pin is None:raise Conflict('Explicit fixed mapping Genesis required')
             w=self._base(live_revision,draft_revision)
+            if self._e2a_fork_source is not None and w.live is None:raise Conflict('First historical fork draft is fixed')
             data,metadata=m.prepare(_snapshot(w.live),expected_pin=self._e2b_pin,**source)
             return self._stage(w,data,d.digest(data),live_revision,metadata)
 
@@ -243,7 +244,10 @@ class LiveWork:
                 if draft.e1_metadata is None: raise Conflict('Missing E1 metadata')
                 if self._e2b_pin is not None:
                     import digest_mapping_binding as m
-                    extra['e1_binding']=m.bind(draft.e1_metadata,draft.session,svg,expected,state=r['state'],base_revision=draft.base)
+                    if historical is not None:
+                        extra['e1_binding']=m.fork_binding(historical)
+                        m.validate(extra['e1_binding'],draft.session,svg,expected,state=r['state'],base_revision=draft.base)
+                    else:extra['e1_binding']=m.bind(draft.e1_metadata,draft.session,svg,expected,state=r['state'],base_revision=draft.base)
                     m.check_pin(extra['e1_binding'],self._e2b_pin)
                 elif draft.renderer == 'studio37':
                     import digest_stateful_binding as sb
@@ -378,7 +382,7 @@ class LiveWork:
         if w._e1_enabled:
             import digest_mapping_binding as m
             bound=p['e1_binding']
-            if bound.get('schema')==m.SCHEMA:w._e2b_pin=m.pin(bound['preset'],bound['dataset']['source']['instance'])
+            if bound.get('schema') in m.SCHEMAS:w._e2b_pin=m.pin(bound['preset'],bound['dataset']['source']['instance'])
         if 'origin_binding' in p:
             w._origin_intent_sha256 = p['origin_binding']['intent_sha256']
         w._work = _Work(draft_revision=draft.revision, live=live)

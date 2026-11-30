@@ -92,7 +92,7 @@ def validate(r):
     if 'e1_binding' in p:
         import digest_e1_binding as e
         import digest_mapping_binding as m
-        if p['e1_binding'].get('schema')==m.SCHEMA:
+        if p['e1_binding'].get('schema') in m.SCHEMAS:
             m.validate(p['e1_binding'],session,svg,expected,state=r['state'],base_revision=n-1)
         elif renderer == 'studio37':
             import digest_stateful_binding as sb
@@ -123,7 +123,7 @@ def follows(a,b,origin=None):
         import digest_e1_binding as e
         floor=None if origin is None else origin['intent'].get('e1_fork')
         import digest_mapping_binding as m
-        if m.SCHEMA in (x.get('schema'),y.get('schema')):m.follows(x,y)
+        if x.get('schema') in m.SCHEMAS or y.get('schema') in m.SCHEMAS:m.follows(x,y)
         else:e.follows(floor['floor'] if floor is not None and a['revision']==1 else x,y)
     if old['engine']['renderer']=='studio37':
         require(d.canonical(new['anchor'])==d.canonical(d.make_anchor(a['input'],a['state'])),'Broken memory continuity')
@@ -153,12 +153,12 @@ def parse_envelope(raw):
     require(all(x is None or ('e1_binding' in x['receipt'])==(schema==E1_SCHEMA) for x in (c,p)),'E1 schema mismatch')
     if schema in (ORIGIN_SCHEMA,E1_SCHEMA):
         g.validate(origin,(c,p))
-        require(schema==E1_SCHEMA or not ({'e1_fork','e2a_fork'} & origin['intent'].keys()),'E1 fork cannot downgrade')
+        require(schema==E1_SCHEMA or not ({'e1_fork','e2a_fork','e2c_fork'} & origin['intent'].keys()),'E1 fork cannot downgrade')
         if schema==E1_SCHEMA:
             import digest_stateful_binding as sb
             stateful=c['receipt']['d1_receipt']['renderer']=='studio37'; intent=origin['intent']
             require(not (('e1_fork' in intent and stateful) or ('e2a_fork' in intent and not stateful)),'Fork renderer mismatch')
-            require((intent['source'] is None)==(not bool({'e1_fork','e2a_fork'} & intent.keys())),'Explicit E1 fork intent required')
+            require((intent['source'] is None)==(not bool({'e1_fork','e2a_fork','e2c_fork'} & intent.keys())),'Explicit E1 fork intent required')
             for x in (c,p):
                 if x is not None and stateful and 'e2b_pin' not in intent:
                     require(x['receipt']['e1_binding']['schema']==(sb.FORK_SCHEMA if x['revision']==1 and 'e2a_fork' in intent else sb.SCHEMA),'Stateful fork origin mismatch')
