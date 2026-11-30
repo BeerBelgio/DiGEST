@@ -53,3 +53,8 @@
 - Consolidate the exact seven-file Genesis B01 overlay, accepted natively on the 0.6.0 PR #6 baseline, with the public PR #7 baseline verified by tree, manifest and native preflight. See docs/GENESIS-ORIGIN.md for evidence and scope.
 - Explicit root/fork creation, immutable origin intent and first receipt, archive 0.2, exact backup/restore. Legacy create/archive 0.1 and fork_plan unchanged; no automatic migration or origin-aware detached salvage.
 - Studio37 runtime, assets, dependencies, launcher, browser and licensing unchanged. DG-PUB-001 public source distribution is separate from GitHub Release/tag. D3c2, D4, E1/E2, historical XML/raster oracle and LIVE remain outside this integration.
+
+## 0.8.0 - 30 Nov 2026 (PUBLIC / STAGING / PARTIAL)
+- Integrate the exact D3c2 R1 advisory retention planner and its tests; protect all copies of recent/pinned revisions and compare observed persistent Genesis origins. Plan schema 0.2 includes origin_sha256 (null for legacy). No change to archive schemas or existing runtime.
+- R1 accepted on M5: 24/24 focused regressions and 1/1 native Studio37 gate (three previews); original dossier verified externally. See docs/RETENTION.md.
+- No automatic cleanup, catalog persistence, full lineage proof, D4 acceptance, historical XML/raster qualification, LIVE activation or release.
