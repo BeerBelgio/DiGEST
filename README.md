@@ -9,7 +9,7 @@
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.6.0 · STAGING / PARTIAL** — 30 November 2026. Experimental source distribution, when expressly published by BeerBelgio; not a FINAL release. D3 provides synthetic local persistence and recovery as a Python library. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner-approved separate SVG distribution gate permits experimental PUBLIC / STAGING distribution after the distribution checks; it does not certify raster output, FINAL or LIVE. The original development-only deferral and its evidence remain recorded in [Native Gate](docs/NATIVE-GATE.md). The independent HTML probe retains version 0.3.1.
+**0.7.0 · PUBLIC / STAGING / PARTIAL** — 30 November 2026. Experimental source distribution authorized by BeerBelgio; not a FINAL release. D3 provides synthetic local persistence and recovery as a Python library, now including opt-in Genesis Origin. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner-approved separate SVG distribution gate permits experimental PUBLIC / STAGING distribution after the distribution checks; it does not certify raster output, FINAL or LIVE. The original development-only deferral and its evidence remain recorded in [Native Gate](docs/NATIVE-GATE.md). The independent HTML probe retains version 0.3.1.
 
 DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Spathiphyllum / Studio 37 is the original botanical generative system by BeerBelgio. The source distribution includes the base system, its historical example counters and original botanical configuration, not the production Garden checkpoints, non-approved real datasets or production botanical memory. Users may supply their own inputs within the current experimental contracts. Historical demos preserve the BeerBelgio graphic claim as artistic provenance, without granting independent brand rights. Signal Bars is a stateless technical probe.
 
@@ -105,8 +105,12 @@ The [D2 interface](docs/LIVE-D2.md) binds draft, preview, approval and commit to
 
 The [D3 interface](docs/PERSISTENCE-D3.md) adds an explicit prepared-confirmation boundary, atomic local archive, verified reopen, backup transport and non-destructive recovery/fork planning. It is not connected to the existing browser workbench or immutable LIVE DEMO. POSIX local filesystem tests passed on Linux and M5; no power-loss or portability guarantee. The `tests/` path is required in PYTHONPATH for child-process regression tests. No automatic backup or cleanup.
 
+## Genesis Origin (Python only)
+
+[Genesis Origin](docs/GENESIS-ORIGIN.md) adds explicit `DurableWork.create_genesis()` and `create_fork()` with persistent, bounded immediate-parent provenance. Legacy `create()` and archive 0.1 remain unchanged. Archive 0.2 preserves origin through exact backup/restore; detached salvage of 0.2 is not supported. No automatic migration, browser integration, real data acquisition or LIVE writer.
+
 ## Development priorities
 
-Future development covers the synthetic local lifecycle (D), source-neutral data exchange and consumer development (E), then Playground and creative work (F). Genesis Origin is not integrated into this version. Each implementation retains its own acceptance scope. No production Garden changes, automatic updates or LIVE migration are implied by this source distribution.
+Future development covers the synthetic local lifecycle (D), source-neutral data exchange and consumer development (E), then Playground and creative work (F). Genesis Origin is available as an explicit Python API; D3c2 advisory retention and D4 integrated acceptance remain next. Each implementation retains its own acceptance scope. No production Garden changes, automatic updates or LIVE migration are implied by this source distribution.
 
 See [NOTICE](NOTICE.md) and [OUTPUT-TERMS.md](OUTPUT-TERMS.md) for licensing and output attribution. Historical laboratory materials retain their original working title and version. The first Git commit's manifest listed `.gitignore` before the file was restored at bootstrap (see CHANGELOG); this historical discrepancy is retained rather than rewriting the original commit.

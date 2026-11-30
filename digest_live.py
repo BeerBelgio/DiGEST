@@ -121,6 +121,7 @@ class LiveWork:
         self._id = _id()
         self._lock = Lock()
         self._work = _Work()
+        self._origin_intent_sha256 = None
 
     def _base(self, live_revision, draft_revision):
         w = self._work
@@ -187,14 +188,25 @@ class LiveWork:
             if d.canonical(r['receipt']) != d.canonical(expected):
                 raise ValueError('D1 preview receipt mismatch')
             pid = _id()
-            receipt = d.canonical({'schema': 'digest-local-preview/0.1', 'work_id': self._id,
+            receipt = d.canonical({'schema': ('digest-local-preview/0.2' if self._origin_intent_sha256 is not None else 'digest-local-preview/0.1'), 'work_id': self._id,
                                    'preview_id': pid, 'base_live_revision': draft.base,
                                    'draft_revision': draft.revision, 'd1_receipt': expected,
-                                   'publication_authorized': False})
+                                   'publication_authorized': False,
+                                   **self._origin_fields(w)})
             pending = _Preview(pid, draft, svg, state, target, receipt, d.digest(receipt))
             result = _artifact(pending)
             self._work = replace(w, pending=pending)
             return result
+
+    def _origin_fields(self, w):
+        if self._origin_intent_sha256 is None:
+            return {}
+        first = None
+        if w.live is not None:
+            first = (d.digest(w.live.receipt) if w.live.revision == 1 else
+                     _json(w.live.preview.receipt)['origin_binding']['first_commit_receipt_sha256'])
+        return {'origin_binding': {'intent_sha256': self._origin_intent_sha256,
+                                   'first_commit_receipt_sha256': first}}
 
     def _match(self, w, preview_id, receipt_sha256):
         p = w.pending
@@ -250,6 +262,7 @@ class LiveWork:
             before = self._work
             proposal = LiveWork()
             proposal._id = self._id
+            proposal._origin_intent_sha256 = self._origin_intent_sha256
             proposal._work = before
             proposal.confirm(**approval)
             return PreparedConfirmation(self, before, proposal._work)
@@ -294,6 +307,8 @@ class LiveWork:
                      pending, key, d.canonical(c))
         w = cls()
         w._id = c['work_id']
+        if 'origin_binding' in p:
+            w._origin_intent_sha256 = p['origin_binding']['intent_sha256']
         w._work = _Work(draft_revision=draft.revision, live=live)
         if w.current() != snapshot:
             raise ValueError('Hydration mismatch')

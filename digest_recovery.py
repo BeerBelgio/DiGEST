@@ -22,7 +22,9 @@ def _verified(raw, expected_sha256):
 
 
 def _description(raw, current, previous):
-    return {'schema':'digest-checkpoint-receipt/0.1',
+    origin=s.parse_envelope(raw)[2]
+    return {'schema':('digest-checkpoint-receipt/0.2' if origin is not None else 'digest-checkpoint-receipt/0.1'),
+            **({} if origin is None else {'origin_sha256':d.digest(d.canonical(origin))}),
             'archive_sha256':d.digest(raw),'bytes':len(raw),
             'work_id':current['receipt']['work_id'],
             'renderer':current['receipt']['d1_receipt']['renderer'],
@@ -134,3 +136,15 @@ def fork_plan(raw, *, expected_sha256, revision):
             'source_svg_sha256':d.digest(selected['svg']),
             'source_state_sha256':selected['commit_receipt']['state_sha256'],
             'draft_sha256':d.digest(draft),'publication_authorized':False}}
+
+
+def genesis_fork_plan(raw, *, expected_sha256, revision):
+    """Source is independently verified; no lookup or recursive source dependency."""
+    plan=fork_plan(raw,expected_sha256=expected_sha256,revision=revision)
+    c,p,origin=s.parse_envelope(raw)
+    selected=next(x for x in (c,p) if x is not None and x['revision']==revision)
+    receipt=plan['receipt'];source={k:v for k,v in receipt.items() if k not in ('schema','publication_authorized')}
+    source.update(source_commit_receipt_sha256=selected['commit_receipt_sha256'],
+                  source_session_sha256=d.digest(selected['session']),
+                  source_origin_sha256=None if origin is None else d.digest(d.canonical(origin)))
+    return {'draft':plan['draft'],'source':source}

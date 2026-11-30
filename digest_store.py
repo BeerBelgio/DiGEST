@@ -10,10 +10,12 @@ import re
 import stat
 import tempfile
 import digest_session as d
+import digest_origin as g
 
 MAX_SVG = 6_000_000
 MAX_FILE = 24 * 1024 * 1024
 SCHEMA = 'digest-local-store/0.1'
+ORIGIN_SCHEMA = 'digest-local-store/0.2'
 
 class Conflict(ValueError): pass
 class UncertainCommit(OSError): pass
@@ -57,14 +59,15 @@ def validate(r):
     exact(r,'preview_id svg state input receipt receipt_sha256 session revision commit_id parent_commit_id commit_receipt commit_receipt_sha256')
     svg=decode(r['svg'],MAX_SVG); session=decode(r['session'],d.MAX_BYTES)
     p,c=r['receipt'],r['commit_receipt']
-    exact(p,'schema work_id preview_id base_live_revision draft_revision d1_receipt publication_authorized')
+    exact(p,'schema work_id preview_id base_live_revision draft_revision d1_receipt publication_authorized' + (' origin_binding' if 'origin_binding' in p else ''))
     exact(c,'schema work_id commit_id parent_commit_id revision base_live_revision draft_revision approval_id preview_id preview_receipt_sha256 session_sha256 svg_sha256 state_sha256 publication_authorized')
-    require(p['schema']=='digest-local-preview/0.1' and c['schema']=='digest-local-commit/0.1','Receipt schema')
+    require(p['schema']==('digest-local-preview/0.2' if 'origin_binding' in p else 'digest-local-preview/0.1') and c['schema']=='digest-local-commit/0.1','Receipt schema')
     require(p['publication_authorized'] is False and c['publication_authorized'] is False,'Publication forbidden')
     require(uid(p['work_id'])==uid(c['work_id']) and uid(p['preview_id'])==uid(c['preview_id'])==uid(r['preview_id']), 'Identity mismatch')
     uid(c['approval_id']); require(uid(c['commit_id'])==uid(r['commit_id']), 'Commit identity')
     n=rev(r['revision']); require(n>0 and rev(c['revision'])==n and rev(c['base_live_revision'])==rev(p['base_live_revision'])==n-1,'Revision mismatch')
     require(rev(c['draft_revision'])==rev(p['draft_revision']) and c['draft_revision']>=n,'Draft revision mismatch')
+    if 'origin_binding' in p: g.validate_binding(p['origin_binding'],n)
     require(c['parent_commit_id']==r['parent_commit_id'], 'Parent mismatch')
     if n==1: require(r['parent_commit_id'] is None,'Genesis parent')
     else: require(uid(r['parent_commit_id'])!=r['commit_id'],'Self parent')
@@ -106,22 +109,34 @@ def follows(a,b):
         require(d.canonical(new['anchor'])==d.canonical(d.make_anchor(a['input'],a['state'])),'Broken memory continuity')
 
 
-def archive(current, previous):
+def archive(current, previous, *, origin=None):
     body={'schema':SCHEMA,'current':current,'previous':previous}
+    if origin is not None: body.update(schema=ORIGIN_SCHEMA,origin=origin)
     raw=d.canonical({'body':body,'sha256':d.digest(d.canonical(body))})
     require(len(raw)<=MAX_FILE,'Archive budget')
     return raw
 
 
-def parse(raw):
+def parse_envelope(raw):
     require(0<len(raw)<=MAX_FILE,'Archive size')
     obj=d.contract.strict_load(raw.decode('utf-8'));exact(obj,'body sha256')
     require(d.canonical(obj)==raw and d.digest(d.canonical(obj['body']))==obj['sha256'],'Archive digest mismatch')
-    b=obj['body'];exact(b,'schema current previous');require(b['schema']==SCHEMA,'Store schema')
+    b=obj['body'];require(type(b) is dict,'Store body')
+    schema=b.get('schema');require(schema in (SCHEMA,ORIGIN_SCHEMA),'Store schema')
+    exact(b,'schema current previous' + (' origin' if schema==ORIGIN_SCHEMA else ''))
     c=unseal(b['current']);p=None if b['previous'] is None else unseal(b['previous'])
     if p is None: require(c['revision']==1,'Missing predecessor')
     else: follows(p,c)
-    return c,p
+    origin=b.get('origin')
+    if schema==ORIGIN_SCHEMA:
+        g.validate(origin,(c,p))
+    else:
+        require(all(x is None or 'origin_binding' not in x['receipt'] for x in (c,p)),'Origin stripped')
+    return c,p,origin
+
+
+def parse(raw):
+    c,p,_=parse_envelope(raw);return c,p
 
 
 class Store:
@@ -153,8 +168,10 @@ class Store:
         with self.locked():
             raw=self._read()
             if raw is None: return None
-            c,p=parse(raw)
-            return {'current':c,'previous':p,'archive_sha256':d.digest(raw)}
+            c,p,origin=parse_envelope(raw)
+            out={'current':c,'previous':p,'archive_sha256':d.digest(raw)}
+            if origin is not None: out['origin']=origin
+            return out
 
     def _sync_directory(self):
         fd=os.open(self.directory,os.O_RDONLY|os.O_DIRECTORY)
@@ -174,7 +191,7 @@ class Store:
         finally:
             Path(name).unlink(missing_ok=True)
 
-    def save(self,snapshot,*,expected_archive_sha256):
+    def save(self,snapshot,*,expected_archive_sha256,origin_intent=None):
         new=seal(snapshot)
         with self.locked():
             raw=self._read()
@@ -182,16 +199,20 @@ class Store:
                 if expected_archive_sha256 is not None: raise Conflict('Archive missing')
                 require(snapshot['revision']==1,'First revision must be genesis')
                 previous=None
+                origin=None if origin_intent is None else g.finalize(origin_intent,snapshot)
             else:
-                current,_=parse(raw)
-                if seal(current)==new:
+                current,_,origin=parse_envelope(raw)
+                same=seal(current)==new
+                if not same and d.digest(raw)!=expected_archive_sha256: raise Conflict('Archive changed')
+                if origin_intent is not None and (origin is None or origin['intent']!=origin_intent):
+                    raise Conflict('Origin mutation forbidden')
+                if same:
                     # exact latest retry; do not rewrite, reconcile durability
                     try: self._sync_directory()
                     except OSError as e: raise UncertainCommit('Retry durability uncertain') from e
                     return {'archive_sha256':d.digest(raw),'changed':False}
-                if d.digest(raw)!=expected_archive_sha256: raise Conflict('Archive changed')
                 follows(current,snapshot); previous=seal(current)
-            out=archive(new,previous);parse(out);self._replace(out)
+            out=archive(new,previous,origin=origin);parse(out);self._replace(out)
             return {'archive_sha256':d.digest(out),'changed':True}
 
     def inspect_previous(self):
@@ -202,5 +223,7 @@ class Store:
         with self.locked():
             raw=self._read();require(raw is not None and 0<len(raw)<=MAX_FILE,'Missing/oversized archive')
             obj=d.contract.strict_load(raw.decode('utf-8'));exact(obj,'body sha256')
-            b=obj['body'];exact(b,'schema current previous');require(b['schema']==SCHEMA,'Store schema')
-            return unseal(b['previous'])
+            b=obj['body'];require(b.get('schema')==SCHEMA,'Origin archive requires verified backup; no detached salvage')
+            exact(b,'schema current previous')
+            previous=unseal(b['previous']);require('origin_binding' not in previous['receipt'],'Origin stripped')
+            return previous

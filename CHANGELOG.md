@@ -48,3 +48,8 @@
 - Codex M5: 114/114 cumulative and 4/4 full gate methods, 12 actual Studio37 previews, both exit 0. Outer ZIP provenance initially BLOCKED, closed by Echo against original checkpoint and native manifests. See docs/PERSISTENCE-D3.md.
 - Echo integration subset: 114/114 with the qualified test PYTHONPATH; unqualified discovery exposed three child-process import failures, resolved by documenting the required invocation without changing accepted test bytes.
 - D3c2 retention, persistent Genesis Origin, E1/E2, D4, browser integration, power-loss certification, original oracle and public release remain outside scope.
+
+## 0.7.0 — 30 Nov 2026 (PUBLIC / STAGING / PARTIAL)
+- Consolidate the exact seven-file Genesis B01 overlay, accepted natively on the 0.6.0 PR #6 baseline, with the public PR #7 baseline verified by tree, manifest and native preflight. See docs/GENESIS-ORIGIN.md for evidence and scope.
+- Explicit root/fork creation, immutable origin intent and first receipt, archive 0.2, exact backup/restore. Legacy create/archive 0.1 and fork_plan unchanged; no automatic migration or origin-aware detached salvage.
+- Studio37 runtime, assets, dependencies, launcher, browser and licensing unchanged. DG-PUB-001 public source distribution is separate from GitHub Release/tag. D3c2, D4, E1/E2, historical XML/raster oracle and LIVE remain outside this integration.
