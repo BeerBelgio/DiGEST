@@ -62,3 +62,7 @@
 ## 0.9.0 - 30 Nov 2026 (PUBLIC / STAGING / PARTIAL)
 - Consolidate Phase D acceptance: retain the exact D4 R1 stateless and stateful lifecycle tests, without changing product code. Native M5 1/1 + 1/1 PASS on the pinned 0.8.0 baseline plus these two test files; Linux stateless 1/1 PASS. See docs/ACCEPTANCE-D4.md.
 - Evidence is carried forward by file and tree identity, not by claiming a new native execution. Local synthetic POSIX scope only; historical XML/raster oracle remains BLOCKED / NOT_RUN. No real data, LIVE activation, release, tag, or portability/power-loss certification.
+
+## 0.10.0 — E1 consolidation candidate (30 Nov 2026; PUBLIC / STAGING / PARTIAL)
+- Consolidate the exact 15-path E1-C2 R1 overlay: synthetic source-neutral intake, atomic provenance and per-work watermark, bounded E1 fork, exact recovery and advisory continuity checks. No renderer or UI changes.
+- Linux 251/251 and Intel macOS 251/251 PASS on the accepted overlay; sampled legacy and Genesis archive bytes identical. See docs/E1-INTAKE-PROVENANCE.md. Stateful D4 regression is an independent pre-integration gate; E1 stateful mapping, real input, LIVE and historical XML/raster remain outside scope.

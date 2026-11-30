@@ -16,6 +16,7 @@ MAX_SVG = 6_000_000
 MAX_FILE = 24 * 1024 * 1024
 SCHEMA = 'digest-local-store/0.1'
 ORIGIN_SCHEMA = 'digest-local-store/0.2'
+E1_SCHEMA = 'digest-local-store/0.3'  # experimental, not frozen
 
 class Conflict(ValueError): pass
 class UncertainCommit(OSError): pass
@@ -59,9 +60,10 @@ def validate(r):
     exact(r,'preview_id svg state input receipt receipt_sha256 session revision commit_id parent_commit_id commit_receipt commit_receipt_sha256')
     svg=decode(r['svg'],MAX_SVG); session=decode(r['session'],d.MAX_BYTES)
     p,c=r['receipt'],r['commit_receipt']
-    exact(p,'schema work_id preview_id base_live_revision draft_revision d1_receipt publication_authorized' + (' origin_binding' if 'origin_binding' in p else ''))
+    exact(p,'schema work_id preview_id base_live_revision draft_revision d1_receipt publication_authorized' + (' origin_binding' if 'origin_binding' in p else '') + (' e1_binding' if 'e1_binding' in p else ''))
     exact(c,'schema work_id commit_id parent_commit_id revision base_live_revision draft_revision approval_id preview_id preview_receipt_sha256 session_sha256 svg_sha256 state_sha256 publication_authorized')
-    require(p['schema']==('digest-local-preview/0.2' if 'origin_binding' in p else 'digest-local-preview/0.1') and c['schema']=='digest-local-commit/0.1','Receipt schema')
+    require(p['schema']==('digest-local-preview/0.3' if 'e1_binding' in p else 'digest-local-preview/0.2' if 'origin_binding' in p else 'digest-local-preview/0.1') and c['schema']=='digest-local-commit/0.1','Receipt schema')
+    require('e1_binding' not in p or 'origin_binding' in p,'E1 requires Genesis binding')
     require(p['publication_authorized'] is False and c['publication_authorized'] is False,'Publication forbidden')
     require(uid(p['work_id'])==uid(c['work_id']) and uid(p['preview_id'])==uid(c['preview_id'])==uid(r['preview_id']), 'Identity mismatch')
     uid(c['approval_id']); require(uid(c['commit_id'])==uid(r['commit_id']), 'Commit identity')
@@ -87,6 +89,9 @@ def validate(r):
         expected.update({k:plan['receipt'][k] for k in ('anchor_sha256','input_sha256','previous_state_sha256')})
     else: require(r['state'] is None and r['input'] is None,'Stateless memory')
     require(d.canonical(p['d1_receipt'])==d.canonical(expected),'D1 receipt mismatch')
+    if 'e1_binding' in p:
+        import digest_e1_binding as e
+        e.validate(p['e1_binding'],session,svg,expected)
     return doc
 
 
@@ -97,7 +102,7 @@ def unseal(s):
     return {**r,'svg':decode(r['svg'],MAX_SVG),'session':decode(r['session'],d.MAX_BYTES)}
 
 
-def follows(a,b):
+def follows(a,b,origin=None):
     """b is the immediate successor of a (validated decoded snapshots)."""
     require(b['revision']==a['revision']+1 and b['parent_commit_id']==a['commit_id'],'Broken lineage')
     require(b['receipt']['work_id']==a['receipt']['work_id'],'Different work')
@@ -105,6 +110,12 @@ def follows(a,b):
     old=d.load(a['session'],expected_sha256=d.digest(a['session']))
     new=d.load(b['session'],expected_sha256=d.digest(b['session']))
     require(old['engine']==new['engine'],'Renderer change')
+    x,y=a['receipt'].get('e1_binding'),b['receipt'].get('e1_binding')
+    require((x is None)==(y is None),'E1 mode change forbidden')
+    if x is not None:
+        import digest_e1_binding as e
+        floor=None if origin is None else origin['intent'].get('e1_fork')
+        e.follows(floor['floor'] if floor is not None and a['revision']==1 else x,y)
     if old['engine']['renderer']=='studio37':
         require(d.canonical(new['anchor'])==d.canonical(d.make_anchor(a['input'],a['state'])),'Broken memory continuity')
 
@@ -112,6 +123,9 @@ def follows(a,b):
 def archive(current, previous, *, origin=None):
     body={'schema':SCHEMA,'current':current,'previous':previous}
     if origin is not None: body.update(schema=ORIGIN_SCHEMA,origin=origin)
+    if 'e1_binding' in current['record']['receipt']:
+        require(origin is not None,'E1 origin required')
+        body['schema']=E1_SCHEMA
     raw=d.canonical({'body':body,'sha256':d.digest(d.canonical(body))})
     require(len(raw)<=MAX_FILE,'Archive budget')
     return raw
@@ -122,16 +136,28 @@ def parse_envelope(raw):
     obj=d.contract.strict_load(raw.decode('utf-8'));exact(obj,'body sha256')
     require(d.canonical(obj)==raw and d.digest(d.canonical(obj['body']))==obj['sha256'],'Archive digest mismatch')
     b=obj['body'];require(type(b) is dict,'Store body')
-    schema=b.get('schema');require(schema in (SCHEMA,ORIGIN_SCHEMA),'Store schema')
-    exact(b,'schema current previous' + (' origin' if schema==ORIGIN_SCHEMA else ''))
+    schema=b.get('schema');require(schema in (SCHEMA,ORIGIN_SCHEMA,E1_SCHEMA),'Store schema')
+    exact(b,'schema current previous' + (' origin' if schema in (ORIGIN_SCHEMA,E1_SCHEMA) else ''))
     c=unseal(b['current']);p=None if b['previous'] is None else unseal(b['previous'])
     if p is None: require(c['revision']==1,'Missing predecessor')
-    else: follows(p,c)
     origin=b.get('origin')
-    if schema==ORIGIN_SCHEMA:
+    require(all(x is None or ('e1_binding' in x['receipt'])==(schema==E1_SCHEMA) for x in (c,p)),'E1 schema mismatch')
+    if schema in (ORIGIN_SCHEMA,E1_SCHEMA):
         g.validate(origin,(c,p))
+        require(schema==E1_SCHEMA or 'e1_fork' not in origin['intent'],'E1 fork cannot downgrade')
+        if schema==E1_SCHEMA:
+            require((origin['intent']['source'] is None)==('e1_fork' not in origin['intent']),'Explicit E1 fork intent required')
+            for x in (c,p):
+                if x is not None and x['revision']==1 and 'e1_fork' not in origin['intent']:
+                    mark=x['receipt']['e1_binding']['watermark']
+                    require(mark is None or mark['revision']==1,'E1 genesis watermark revision')
+            if 'e1_fork' in origin['intent']:
+                import digest_e1_binding as e
+                for x in (c,p):
+                    if x is not None and x['revision']>1:e.observed_follows(origin['intent']['e1_fork']['floor'],x['receipt']['e1_binding'],x['revision']-1)
     else:
         require(all(x is None or 'origin_binding' not in x['receipt'] for x in (c,p)),'Origin stripped')
+    if p is not None:follows(p,c,origin)
     return c,p,origin
 
 
@@ -211,7 +237,7 @@ class Store:
                     try: self._sync_directory()
                     except OSError as e: raise UncertainCommit('Retry durability uncertain') from e
                     return {'archive_sha256':d.digest(raw),'changed':False}
-                follows(current,snapshot); previous=seal(current)
+                follows(current,snapshot,origin); previous=seal(current)
             out=archive(new,previous,origin=origin);parse(out);self._replace(out)
             return {'archive_sha256':d.digest(out),'changed':True}
 

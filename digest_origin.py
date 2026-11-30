@@ -19,18 +19,22 @@ def hexval(v, n=64):
 def sha(obj): return d.digest(d.canonical(obj))
 
 
-def intent(work_id, source=None):
+def intent(work_id, source=None, *, e1_fork=None):
     out={'schema':'digest-genesis-intent/0.1','work_id':work_id,'source':source,'publication_authorized':False}
+    if e1_fork is not None:out.update(schema='digest-genesis-intent/0.2-experimental',e1_fork=e1_fork)
     validate_intent(out)
     return d.contract.strict_load(d.canonical(out))
 
 
 def validate_intent(i):
-    exact(i,'schema work_id source publication_authorized')
-    require(i['schema']=='digest-genesis-intent/0.1' and i['publication_authorized'] is False,'Origin schema')
+    require(type(i) is dict,'Origin intent object')
+    fork=i.get('schema')=='digest-genesis-intent/0.2-experimental'
+    exact(i,'schema work_id source publication_authorized'+(' e1_fork' if fork else ''))
+    require((fork or i['schema']=='digest-genesis-intent/0.1') and i['publication_authorized'] is False,'Origin schema')
     hexval(i['work_id'],32)
     p=i['source']
-    if p is None: return
+    if p is None:
+        require(not fork,'E1 fork source required');return
     exact(p,'source_archive_sha256 source_work_id source_revision source_commit_id source_commit_receipt_sha256 source_session_sha256 source_svg_sha256 source_state_sha256 source_origin_sha256 draft_sha256')
     for k in ('source_archive_sha256','source_commit_receipt_sha256','source_session_sha256','source_svg_sha256','draft_sha256'): hexval(p[k])
     for k in ('source_state_sha256','source_origin_sha256'):
@@ -38,6 +42,15 @@ def validate_intent(i):
     hexval(p['source_commit_id'],32); hexval(p['source_work_id'],32)
     require(p['source_work_id']!=i['work_id'],'Self fork')
     require(type(p['source_revision']) is int and p['source_revision']>0,'Source revision')
+    if fork:
+        import digest_e1_binding as e
+        require(i['source'] is not None,'E1 fork source required')
+        f=i['e1_fork'];exact(f,'historical_binding_sha256 floor floor_revision floor_commit_id')
+        hexval(f['historical_binding_sha256']);hexval(f['floor_commit_id'],32)
+        require(type(f['floor_revision']) is int and f['floor_revision'] in (i['source']['source_revision'],i['source']['source_revision']+1),'Fork floor revision')
+        if f['floor_revision']==i['source']['source_revision']:require(f['floor_commit_id']==i['source']['source_commit_id'],'Fork floor commit')
+        else:require(f['floor_commit_id']!=i['source']['source_commit_id'],'Fork floor commit')
+        e.validate_floor(f['floor'])
 
 
 def binding(i, first=None):
@@ -73,4 +86,9 @@ def validate(o, snapshots):
         n=snap['revision']; require(snap['receipt']['work_id']==i['work_id'],'Origin work mismatch')
         require(snap['receipt'].get('origin_binding')==binding(i,None if n==1 else c),'Origin binding mismatch')
         if n==1: require(snap['commit_receipt']==c,'Genesis receipt mismatch')
+        if 'e1_fork' in i and n==1:
+            import digest_e1_binding as e
+            f=i['e1_fork'];historical=snap['receipt'].get('e1_binding')
+            require(historical is not None and sha(historical)==f['historical_binding_sha256'],'Historical E1 binding mismatch')
+            e.observed_follows(historical,f['floor'],f['floor_revision']-i['source']['source_revision'])
         if n==2: require(snap['parent_commit_id']==c['commit_id'],'Genesis parent mismatch')
