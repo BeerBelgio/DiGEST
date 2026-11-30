@@ -125,6 +125,7 @@ class LiveWork:
         self._origin_intent_sha256 = None
         self._e1_enabled = False
         self._e1_floor = None
+        self._e2a_fork_source = None
 
     def _base(self, live_revision, draft_revision):
         w = self._work
@@ -169,11 +170,23 @@ class LiveWork:
             if not self._e1_enabled or self._origin_intent_sha256 is None:
                 raise Conflict('Explicit E1 Genesis required')
             w = self._base(live_revision, draft_revision)
-            if self._e1_floor is not None and w.live is None:
+            if (self._e1_floor is not None or self._e2a_fork_source is not None) and w.live is None:
                 raise Conflict('First E1 fork draft is fixed; review historical revision')
             previous = None if w.live is None else _json(w.live.preview.receipt)['e1_binding']
             if self._e1_floor is not None and w.live.revision==1:previous=self._e1_floor
             data, metadata = e.prepare(previous, **source)
+            return self._stage(w, data, d.digest(data), live_revision, metadata)
+
+    def stage_e2a(self, *, live_revision, draft_revision, **source):
+        """Explicit manual Studio37 proposal on an E1 root or confirmed historical fork; no implicit upgrade."""
+        import digest_stateful_binding as e
+        with self._lock:
+            if not self._e1_enabled or self._origin_intent_sha256 is None or self._e1_floor is not None:
+                raise Conflict('Explicit E1 root required; stateful fork HOLD')
+            w = self._base(live_revision, draft_revision)
+            if self._e2a_fork_source is not None and w.live is None:
+                raise Conflict('First historical fork draft is fixed')
+            data, metadata = e.prepare(_snapshot(w.live), **source)
             return self._stage(w, data, d.digest(data), live_revision, metadata)
 
     def preview(self, *, live_revision, draft_revision):
@@ -188,7 +201,12 @@ class LiveWork:
             w = self._work
             doc = d.load(draft.session, expected_sha256=draft.sha256)
             _continuity(doc, w.live)
-            r = d.preview(draft.session, expected_sha256=draft.sha256)
+            historical = self._e2a_fork_source if w.live is None else None
+            if historical is not None:
+                if draft.session != historical['session']:raise Conflict('Historical fork draft changed')
+                r = {'svg':historical['svg'],'state':historical['state'],'receipt':historical['receipt']['d1_receipt']}
+            else:
+                r = d.preview(draft.session, expected_sha256=draft.sha256)
             svg = r['svg']
             if type(svg) is not bytes or not 0 < len(svg) <= MAX_SVG:
                 raise ValueError('Invalid or oversized preview output')
@@ -214,7 +232,15 @@ class LiveWork:
             if self._e1_enabled:
                 import digest_e1_binding as e
                 if draft.e1_metadata is None: raise Conflict('Missing E1 metadata')
-                extra['e1_binding'] = e.bind(draft.e1_metadata, draft.session, svg, expected)
+                if draft.renderer == 'studio37':
+                    import digest_stateful_binding as sb
+                    if historical is not None:
+                        extra['e1_binding']=sb.fork_binding(historical)
+                        sb.validate(extra['e1_binding'],draft.session,svg,expected,state=r['state'],base_revision=draft.base)
+                    else:
+                        extra['e1_binding'] = sb.bind(draft.e1_metadata, draft.session, svg, expected, state=r['state'], base_revision=draft.base)
+                else:
+                    extra['e1_binding'] = e.bind(draft.e1_metadata, draft.session, svg, expected)
             receipt = d.canonical({'schema': ('digest-local-preview/0.3' if self._e1_enabled else 'digest-local-preview/0.2' if self._origin_intent_sha256 is not None else 'digest-local-preview/0.1'), 'work_id': self._id,
                                    'preview_id': pid, 'base_live_revision': draft.base,
                                    'draft_revision': draft.revision, 'd1_receipt': expected,

@@ -25,7 +25,7 @@ def _description(raw, current, previous):
     origin=s.parse_envelope(raw)[2]
     binding=current['receipt'].get('e1_binding')
     return {'schema':('digest-checkpoint-receipt/0.3-experimental' if binding is not None else 'digest-checkpoint-receipt/0.2' if origin is not None else 'digest-checkpoint-receipt/0.1'),
-            **({} if binding is None else {'e1_binding_sha256':d.digest(d.canonical(binding)), 'watermark_sha256':None if binding['watermark'] is None else d.digest(d.canonical(binding['watermark'])), 'fork_continuity_sha256':None if 'e1_fork' not in origin['intent'] else d.digest(d.canonical(origin['intent']['e1_fork']))}),
+            **({} if binding is None else {'e1_binding_sha256':d.digest(d.canonical(binding)), 'watermark_sha256':None if binding['watermark'] is None else d.digest(d.canonical(binding['watermark'])), 'fork_continuity_sha256':None if not ({'e1_fork','e2a_fork'} & origin['intent'].keys()) else d.digest(d.canonical(origin['intent'].get('e1_fork',origin['intent'].get('e2a_fork'))))}),
             **({} if origin is None else {'origin_sha256':d.digest(d.canonical(origin))}),
             'archive_sha256':d.digest(raw),'bytes':len(raw),
             'work_id':current['receipt']['work_id'],
@@ -177,3 +177,22 @@ def e1_fork_plan(raw, *, expected_sha256, revision, expected_latest_revision):
     continuity={'historical_binding_sha256':d.digest(d.canonical(historical)), 'floor':floor,
                 'floor_revision':c['revision'],'floor_commit_id':c['commit_id']}
     return {'draft':draft,'source':source,'historical':e.metadata(historical),'continuity':continuity}
+
+
+def e2a_fork_plan(raw, *, expected_sha256, revision, expected_latest_revision):
+    import digest_stateful_binding as b
+    c,p=_verified(raw,expected_sha256);_,_,origin=s.parse_envelope(raw)
+    if type(revision) is not int or type(expected_latest_revision) is not int or c['revision']!=expected_latest_revision:
+        raise RecoveryConflict('Explicit pinned latest revision required')
+    selected=next((x for x in (c,p) if x is not None and x['revision']==revision),None)
+    if selected is None or origin is None or origin['intent']['source'] is not None or selected['receipt'].get('e1_binding',{}).get('schema')!=b.SCHEMA:
+        raise RecoveryConflict('Retained stateful E1 root revision required; nested fork HOLD')
+    draft=selected['session'];historical=selected['receipt']['e1_binding']
+    source={'source_archive_sha256':expected_sha256,'source_work_id':selected['receipt']['work_id'],
+        'source_revision':revision,'source_commit_id':selected['commit_id'],'source_commit_receipt_sha256':selected['commit_receipt_sha256'],
+        'source_session_sha256':d.digest(draft),'source_svg_sha256':d.digest(selected['svg']),
+        'source_state_sha256':selected['commit_receipt']['state_sha256'],'source_origin_sha256':d.digest(d.canonical(origin)),
+        'draft_sha256':d.digest(draft)}
+    continuity={'historical_binding_sha256':d.digest(d.canonical(historical)),
+                'artistic_floor':b.floor(selected['state']),'source_instance':historical['dataset']['source']['instance']}
+    return {'draft':draft,'source':source,'historical':selected,'continuity':continuity}

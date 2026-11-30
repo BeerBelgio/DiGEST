@@ -46,7 +46,7 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
             require(len(entries)<MAX_ENTRIES,'Directory entry budget')
             entries[entry.name]=entry.stat(follow_symlinks=False)
     require(not {'live.json','live.lock'} & set(entries),'Not an active work directory')
-    issues=[]; rows=[]; seen={}; conflicts=set(); work_rows={}; origins={}; e1_seen={}; modes={}
+    issues=[]; rows=[]; seen={}; conflicts=set(); work_rows={}; origins={}; e1_seen={}; artistic_seen={}; artistic_origins={}; modes={}
     def issue(name, reason):issues.append({'name':name,'reason':reason})
     for name in sorted(set(entries)-set(expected)):
         issue(name,'ORPHAN_TEMP' if name.startswith(('.digest-export-','.digest-save-')) else 'UNREGISTERED')
@@ -71,8 +71,11 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
                 conflicts.add(wid)
             origins[wid]=origin_sha
             mode='e1_binding' in c['receipt']
-            if wid in modes and modes[wid]!=mode:conflicts.add(wid)
-            modes[wid]=mode
+            artistic=mode and c['receipt']['d1_receipt']['renderer']=='studio37'
+            mode_key=(mode,artistic)
+            if wid in modes and modes[wid]!=mode_key:conflicts.add(wid)
+            modes[wid]=mode_key
+            if artistic:artistic_origins[wid]=origin
             for record in (c,p):
                 if record is None:continue
                 k=(wid,record['revision']);v=s.seal(record)['sha256']
@@ -83,6 +86,7 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
                     floor=origin['intent'].get('e1_fork')
                     if floor is not None and record['revision']==1:binding=floor['floor']
                     e1_seen.setdefault(wid,{})[record['revision']]=binding
+                    if artistic:artistic_seen.setdefault(wid,{})[record['revision']]=record
             info={**row,'bytes':len(raw),'work_id':wid,'renderer':c['receipt']['d1_receipt']['renderer'],'revision':rev,'commit_id':c['commit_id'],'origin_sha256':origin_sha}
             if mode:
                 binding=c['receipt']['e1_binding'];effective=e1_seen[wid][rev]['watermark']
@@ -113,6 +117,14 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
             try:
                 for (a,x),(b,y) in zip(ordered,ordered[1:]):e.observed_follows(x,y,b-a)
             except (ValueError,TypeError,KeyError):issue(wid,'OBSERVED_E1_CONTINUITY_CONFLICT')
+    if artistic_seen:
+        import digest_stateful_binding as sb
+        for wid,observed in artistic_seen.items():
+            try:
+                for (a,x),(b,y) in zip(sorted(observed.items()),sorted(observed.items())[1:]):
+                    if b==a+1:s.follows(x,y,artistic_origins[wid])
+                    else:sb.observed_follows(x,y,b-a)
+            except (ValueError,TypeError,KeyError):issue(wid,'OBSERVED_ARTISTIC_CONTINUITY_CONFLICT')
     for wid in sorted(conflicts):issue(wid,'OBSERVED_LINEAGE_CONFLICT')
     for group in work_rows.values():
         latest=set(sorted({row['revision'] for row in group},reverse=True)[:keep_latest])
