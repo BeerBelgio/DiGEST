@@ -42,3 +42,7 @@ D3c2 advisory retention and persistent Genesis Origin are not included. E1 prove
 ## 0.7.0 continuation — Genesis Origin
 
 The preceding 0.6.0 description and evidence are retained as historical scope. [Genesis Origin](GENESIS-ORIGIN.md) adds explicit origin-aware creation and fork APIs, archive 0.2 and exact recovery of origin metadata. Legacy archive 0.1 and create() remain supported; no silent migration. The old detached inspect_previous salvage rejects 0.2. D3c2 advisory retention and D4 acceptance remain separate. PUBLIC / STAGING source distribution does not certify the historical XML/raster oracle or activate LIVE.
+
+## 0.8.0 continuation - advisory backup lifecycle
+
+Earlier sections are historical acceptance scopes. [D3c2 retention](RETENTION.md) adds an explicit read-only planner over exported backup files and a separately trusted catalog; it protects all copies of pinned and latest distinct revisions per work and places all recommendations on HOLD on observed discrepancies. Legacy and Genesis archives are supported without migration; conflicting observed origins for one work are held. No archive or recovery behavior has changed. D4 remains separate.
