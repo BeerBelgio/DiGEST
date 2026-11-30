@@ -1,6 +1,6 @@
 # E1 — Synthetic intake and atomic provenance
 
-0.10.0 consolidation candidate; PUBLIC / STAGING / PARTIAL, subject to owner approval and separate pre-integration D4 stateful regression.
+Historical 0.10.0 E1 consolidation contract, merged in PR #11; PUBLIC / STAGING / PARTIAL. The scope below is stateless Signal Bars. For the distinct manual synthetic stateful Studio37 extension see [E2a](E2A-ARTISTIC-CONTINUITY.md).
 
 Explicit `DurableWork.create_e1(directory)` and `stage_e1(...)` opt into synthetic Signal Bars. Stage does not update a confirmed work or watermark. Preview binds the dataset, provenance and proposed watermark to its receipt; review/confirm preserves the exact approved SVG, state and receipt through the existing CAS and atomic local replace. No second rendering or second database. Manual synthetic input remains independent of DataBrag. Chronicle accepts only the sealed B4 fixture receipts; prior exact source bytes are required on subsequent stage. Missing data is not zero, observations are not necessarily events, and corrections do not silently rewrite artwork. No automatic migration or raw source retention. Archive 0.3 and associated receipt/plan schemas remain experimental. Legacy 0.1 and Genesis 0.2 sampled deterministic archives remain byte-identical; this is not exhaustive compatibility. Old readers correctly reject E1. Preserve E1 backups and use a compatible reader when rolling back.
 
@@ -21,3 +21,7 @@ PYTHONPATH="$PWD:$PWD/tests" python -B -m unittest -v test_ingress test_e1b test
 ```
 
 The unchanged D4 `full_d4_gate` verifies legacy Studio37 SVG lifecycle against the new shared modules, using the previously qualified graphics environment and seven verified font bytes. Its new result is held in an external pre-integration receipt, not inferred from earlier D4 acceptance. No E1 stateful mapping is tested. Historical XML/raster oracle remains BLOCKED / NOT_RUN; no power-loss, portability, adversarial integrity, real acquisition, LIVE, FINAL, INDEX integration or automatic deletion authorization.
+
+## Historical E1 closeout
+
+PR #11 merged on 30 November 2026 at `71dd0b42a935a98448f356f82b926838367c5744`, tree `6528ee09e7cf7ee0bca2018d602a35f77a0adad5`. The separate D4 Intel SVG regression on that candidate passed 1/1 (29.316 s); external log SHA-256 `f2412c114ea4ac14ec0b6b16d22aaba17376cf528267158dd5c4e243e9d9508d`. This is not a D4 rerun on 0.11.0. E1 watermark is a per-work source continuity checkpoint, not a graphic mark or artistic peak; E2a manual synthetic binding has no informative watermark.

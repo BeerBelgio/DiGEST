@@ -91,7 +91,11 @@ def validate(r):
     require(d.canonical(p['d1_receipt'])==d.canonical(expected),'D1 receipt mismatch')
     if 'e1_binding' in p:
         import digest_e1_binding as e
-        e.validate(p['e1_binding'],session,svg,expected)
+        if renderer == 'studio37':
+            import digest_stateful_binding as sb
+            sb.validate(p['e1_binding'],session,svg,expected,state=r['state'],base_revision=n-1)
+        else:
+            e.validate(p['e1_binding'],session,svg,expected)
     return doc
 
 
@@ -144,9 +148,15 @@ def parse_envelope(raw):
     require(all(x is None or ('e1_binding' in x['receipt'])==(schema==E1_SCHEMA) for x in (c,p)),'E1 schema mismatch')
     if schema in (ORIGIN_SCHEMA,E1_SCHEMA):
         g.validate(origin,(c,p))
-        require(schema==E1_SCHEMA or 'e1_fork' not in origin['intent'],'E1 fork cannot downgrade')
+        require(schema==E1_SCHEMA or not ({'e1_fork','e2a_fork'} & origin['intent'].keys()),'E1 fork cannot downgrade')
         if schema==E1_SCHEMA:
-            require((origin['intent']['source'] is None)==('e1_fork' not in origin['intent']),'Explicit E1 fork intent required')
+            import digest_stateful_binding as sb
+            stateful=c['receipt']['d1_receipt']['renderer']=='studio37'; intent=origin['intent']
+            require(not (('e1_fork' in intent and stateful) or ('e2a_fork' in intent and not stateful)),'Fork renderer mismatch')
+            require((intent['source'] is None)==(not bool({'e1_fork','e2a_fork'} & intent.keys())),'Explicit E1 fork intent required')
+            for x in (c,p):
+                if x is not None and stateful:
+                    require(x['receipt']['e1_binding']['schema']==(sb.FORK_SCHEMA if x['revision']==1 and 'e2a_fork' in intent else sb.SCHEMA),'Stateful fork origin mismatch')
             for x in (c,p):
                 if x is not None and x['revision']==1 and 'e1_fork' not in origin['intent']:
                     mark=x['receipt']['e1_binding']['watermark']

@@ -65,6 +65,11 @@ class DurableWork:
             self._ready()
             return self._work.stage_e1(**source)
 
+    def stage_e2a(self, **source):
+        with self._lock:
+            self._ready()
+            return self._work.stage_e2a(**source)
+
     @classmethod
     def create_fork(cls, directory, raw, *, expected_sha256, revision):
         """Validate exact source bytes, then stage the selected immutable fork draft."""
@@ -88,6 +93,28 @@ class DurableWork:
         w._work._e1_enabled=True;w._work._e1_floor=plan['continuity']['floor']
         w._work._stage(w._work._work,plan['draft'],d.digest(plan['draft']),0,c.canonical(plan['historical']))
         return w
+
+    @classmethod
+    def create_e2a_fork(cls, directory, raw, *, expected_sha256, revision, expected_latest_revision):
+        import digest_recovery as r
+        plan=r.e2a_fork_plan(raw,expected_sha256=expected_sha256,revision=revision,expected_latest_revision=expected_latest_revision)
+        w=cls.create(directory)
+        w._origin_intent=g.intent(w._work.status()['work_id'],plan['source'],e2a_fork=plan['continuity'])
+        w._work._origin_intent_sha256=g.sha(w._origin_intent)
+        w._work._e1_enabled=True;w._work._e2a_fork_source=plan['historical']
+        w._work._stage(w._work._work,plan['draft'],d.digest(plan['draft']),0,b'historical-fork')
+        return w
+
+    def restage_e2a_fork(self, *, live_revision, draft_revision):
+        """Explicit retry of the fixed historical proposal after failed first save."""
+        with self._lock, self._work._lock:
+            self._ready()
+            w=self._work._base(live_revision,draft_revision)
+            historical=self._work._e2a_fork_source
+            if historical is None or w.live is not None or self._origin is not None or w.draft is not None:
+                raise l.Conflict('Only a discarded unconfirmed historical fork can be restaged')
+            draft=historical['session']
+            return self._work._stage(w,draft,d.digest(draft),0,b'historical-fork')
 
     def origin_intent(self):
         """Detached proposal for explicit review before any commit."""
@@ -152,6 +179,7 @@ class DurableWork:
 
     def _adopt(self, proposal, archive_sha256, origin):
         self._work.adopt_confirmation(proposal)
+        self._work._e2a_fork_source=None
         self._archive_sha256 = archive_sha256
         self._origin = origin
         self._pending = None

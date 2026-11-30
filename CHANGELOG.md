@@ -66,3 +66,8 @@
 ## 0.10.0 — E1 consolidation candidate (30 Nov 2026; PUBLIC / STAGING / PARTIAL)
 - Consolidate the exact 15-path E1-C2 R1 overlay: synthetic source-neutral intake, atomic provenance and per-work watermark, bounded E1 fork, exact recovery and advisory continuity checks. No renderer or UI changes.
 - Linux 251/251 and Intel macOS 251/251 PASS on the accepted overlay; sampled legacy and Genesis archive bytes identical. See docs/E1-INTAKE-PROVENANCE.md. Stateful D4 regression is an independent pre-integration gate; E1 stateful mapping, real input, LIVE and historical XML/raster remain outside scope.
+
+## 0.11.0 — E2a consolidation candidate (30 Nov 2026; PUBLIC / STAGING / PARTIAL)
+- Consolidate the exact 11-path E2a-C2 R1 overlay (including C1): opt-in manual synthetic Studio37 binding, atomic provenance and artistic memory, exact bounded historical forks, independent evolution, exact recovery and advisory retention. Renderer, pinned runtime, dependencies, launcher, browser and licensing unchanged.
+- Linux 276/276 on C2 (251 D/E1, 12 C1, 13 C2; declared test double for new offline contracts). Native Intel C1 1/1 on its own overlay (five actual previews), C2 1/1 on cumulative overlay (six actual previews, zero for historical fork). Nine sampled archive comparisons byte-identical; C1 root comparisons use the test double. See docs/E2A-ARTISTIC-CONTINUITY.md.
+- D4 regression on the final candidate is a separate pending pre-integration gate. No stateful Chronicle mapping, recursive or multi-archive forks, real inputs, automatic migration or cleanup, historical XML/raster qualification, LIVE, FINAL, tag or release.
