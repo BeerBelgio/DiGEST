@@ -1,16 +1,25 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/digest-wordmark-white.svg">
+  <img src="docs/assets/digest-wordmark-black.svg" alt="DiGEST" width="600">
+</picture>
+
 # DiGEST — Digital Generative EcoSystem Tool
 
 **Feed it data. See what happens.**
 
 An independent generative engine for turning data into evolving visual ecosystems.
 
-**0.6.0 · STAGING · PRIVATE / PARTIAL** — 27 November 2026. D3 synthetic local persistence and recovery library; no release or FINAL certification. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner has approved deferring that oracle for development D/E/F only; see [development continuation decision](docs/NATIVE-GATE.md#26-november-2026--owner-decision-development-continuation). The independent HTML probe retains version 0.3.1.
+**0.6.0 · STAGING / PARTIAL** — 30 November 2026. Experimental source distribution, when expressly published by BeerBelgio; not a FINAL release. D3 provides synthetic local persistence and recovery as a Python library. The historical Native Gate remains BLOCKED on the original XML/raster oracle (NOT_RUN). The owner-approved separate SVG distribution gate permits experimental PUBLIC / STAGING distribution after the distribution checks; it does not certify raster output, FINAL or LIVE. The original development-only deferral and its evidence remain recorded in [Native Gate](docs/NATIVE-GATE.md). The independent HTML probe retains version 0.3.1.
 
-DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Studio 37 is a private artistic reference; Signal Bars is a stateless technical probe.
+DiGEST is independent of DES and DataBrag. A future source-neutral data exchange may connect DataBrag without coupling the two runtimes; see [the proposal](docs/DATA-EXCHANGE-PROPOSAL.md). The current LIVE DEMO is synthetic and read-only; no collector, real LIVE writer, network acquisition or publishing is implemented. Spathiphyllum / Studio 37 is the original botanical generative system by BeerBelgio. The source distribution includes the base system, its historical example counters and original botanical configuration, not the production Garden checkpoints, non-approved real datasets or production botanical memory. Users may supply their own inputs within the current experimental contracts. Historical demos preserve the BeerBelgio graphic claim as artistic provenance, without granting independent brand rights. Signal Bars is a stateless technical probe.
+
+## Availability and attribution
+
+DiGEST is source-available under the unmodified [PolyForm Noncommercial 1.0.0](LICENSE.md) for the version expressly published by BeerBelgio. Noncommercial use, modification and redistribution follow the standard license, including its expressly permitted institutional uses. Commercial software use outside its permissions requires a separate agreement. [Generated artwork terms](OUTPUT-TERMS.md) separately permit noncommercial use of BeerBelgio-controlled artistic material with attribution, to the extent rights are held, and describe how to request additional commercial rights. No claim to user-created artwork, mandatory additional watermark, account or telemetry. Commercial use of independent user-owned output is not automatically subject to a fee merely because DiGEST was used. For additional rights, contact [BeerBelgio](https://github.com/BeerBelgio). See [NOTICE](NOTICE.md) and [Third-party dependencies](docs/THIRD-PARTY-NOTICES.md). Private preparation of this source distribution is not an authorization to publish it.
 
 ## Local verification
 
-Use a separate checkout and Python 3.11+. On macOS, START.command first validates and reuses an existing local .venv; otherwise it discovers a compatible interpreter in standard installation locations or PATH, or accepts an explicit absolute path. Venv creation and pip setup require separate consent. An invalid venv is preserved for diagnosis. Restore the seven exact fonts using a verified ZIP (the original PREVIEWS.zip or an equivalent archive reconstructed from historical Git blobs). No font binaries are committed. Finder first launch, setup, Chrome, stop and second launch were verified on Apple M5 with independent PSF Python 3.13.17 arm64. Other native environments remain unverified. The minimal PSF framework had a default CA trust-store diagnostic failure; pip setup and local runtime passed. See [C-R2 evidence and limits](docs/NATIVE-ACCEPTANCE-C-R2.md).
+Use a separate checkout and Python 3.11+. On macOS, START.command first validates and reuses an existing local .venv; otherwise it discovers a compatible interpreter in standard installation locations or PATH, or accepts an explicit absolute path. Venv creation and pip setup require separate consent. An invalid venv is preserved for diagnosis. Restore the seven exact fonts using a verified ZIP. The public recovery procedure below creates this ZIP without requiring private archives. For first use on macOS, recover the fonts or create the verified ZIP, then double-click `START.command` in Finder and select the ZIP if requested. In the recovery command, `python` must refer to a compatible Python 3.11+ interpreter. No font binaries are committed. See [exact font recovery](#exact-font-recovery-from-the-pinned-public-source) below for the public resource recovery path qualified in P0-R1 on M5. Finder first launch, setup, Chrome, stop and second launch were verified on Apple M5 with independent PSF Python 3.13.17 arm64. Other native environments remain unverified. The minimal PSF framework had a default CA trust-store diagnostic failure; pip setup and local runtime passed. See [C-R2 evidence and limits](docs/NATIVE-ACCEPTANCE-C-R2.md).
 
 Run from the checkout with approved dependencies and verified fonts:
 ```sh
@@ -21,6 +30,68 @@ bash -n START.command
 ```
 
 See [Native Gate](docs/NATIVE-GATE.md), [report](REPORT.md) and [previous prototype instructions](docs/README-0.2.0.md). The legacy workbench at / retains checkpoint and confirmed-state controls; /mapping exposes the 0.3.0 synthetic mapping and timeline demo. REVIEW.html is a historical static 0.2 viewer. The independent 0.3.1 HTML interaction probe is in experiments/browser-probe/OPEN_PLAYGROUND.html, positively tried by the owner but not integrated into the backend.
+
+## Exact font recovery from the pinned public source
+
+The original M PLUS Rounded 1c fonts are OFL-1.1. The repository retains the original license and the exact [manifest](runtime/resources/assets/fonts/m-plus-rounded-1c/manifest.json). The pinned [public source directory](https://github.com/BeerBelgio/beerbelgio.github.io/tree/a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/assets/fonts/m-plus-rounded-1c) contains the same seven font blobs and license. No need for the owner's private archive if the pinned public files can be retrieved. The exact upstream Fontsource package version has not yet been established.
+
+Public recovery procedure (requires Python 3.11+, macOS system curl and network access to the pinned source). P0-R1 verified this transport and recovery mechanism on an isolated copy of 0.6.0 using the existing qualified M5 environment, with 8/8 resources, 7/7 restored fonts and 2/2 SVG tests. P2A-R1 independently installed all 14 pinned dependencies and qualified this exact recipe, with 140 regressions and six integrated SVG tests passing; P2B verified first Finder setup, browser interaction, restart and persistent confirmed growth on M5. This evidence applies to the qualified source, runtime and exact recipe; later documentation-only changes do not constitute a new native test. From the repository root, create a new verified local ZIP without overwriting an existing file, then use the existing restoration script. No package installation or change to font bytes occurs:
+
+```sh
+python - <<'PYFONT' &&
+import hashlib, io, json, zipfile, subprocess
+from pathlib import Path
+
+root = Path('runtime/resources/assets/fonts/m-plus-rounded-1c')
+manifest = (root / 'manifest.json').read_bytes()
+if hashlib.sha256(manifest).hexdigest() != '2570ea6507db210a0b3505d7648ae1e90e9e6d4f600c64da8d339c39d5d90d44':
+    raise ValueError('Font manifest mismatch')
+m = json.loads(manifest)
+names = {'OFL.txt'} | {f'm-plus-rounded-1c-latin-{w}-normal.woff2'
+                      for w in (100, 300, 400, 500, 700, 800, 900)}
+if set(m['files']) != names:
+    raise ValueError('Font inventory mismatch')
+if Path('DiGEST-fonts-verified.zip').exists():
+    raise FileExistsError('Refusing to overwrite verified ZIP')
+base = ('https://raw.githubusercontent.com/BeerBelgio/beerbelgio.github.io/'
+        'a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/'
+        'assets/fonts/m-plus-rounded-1c/')
+prefix = 'PREVIEWS/development-garden/assets/fonts/m-plus-rounded-1c/'
+files = {}
+for name, info in m['files'].items():
+    if name != 'OFL.txt' and not name.endswith('.woff2'):
+        raise ValueError('Unexpected manifest entry')
+    if Path(name).name != name:
+        raise ValueError('Invalid filename')
+    if type(info['bytes']) is not int or not 0 < info['bytes'] < 2_000_000:
+        raise ValueError('Font size bound')
+    response = subprocess.run(
+        ['/usr/bin/curl', '-q', '--fail', '--silent', '--show-error',
+         '--proto', '=https', '--connect-timeout', '10', '--max-time', '30',
+         '--max-filesize', str(info['bytes']), '--write-out', '\n%{http_code}',
+         base + name], capture_output=True, timeout=40, check=True)
+    data, sep, status = response.stdout.rpartition(b'\n')
+    if not sep or status != b'200':
+        raise ValueError('Unexpected HTTP status')
+    if (len(data) != info['bytes'] or
+        hashlib.sha256(data).hexdigest() != info['sha256'] or
+        hashlib.sha1(f'blob {len(data)}\0'.encode() + data).hexdigest() != info['git_blob']):
+        raise ValueError('Source mismatch: ' + name)
+    files[name] = data
+if len(files) != 8 or (root / 'OFL.txt').read_bytes() != files['OFL.txt']:
+    raise ValueError('Font inventory or retained license mismatch')
+buffer = io.BytesIO()
+with zipfile.ZipFile(buffer, 'w', compression=zipfile.ZIP_DEFLATED) as z:
+    for name, data in files.items():
+        z.writestr(prefix + name, data)
+with Path('DiGEST-fonts-verified.zip').open('xb') as f:
+    f.write(buffer.getvalue())
+print('Seven font files and OFL verified; local ZIP created.')
+PYFONT
+python runtime/restore_local_fonts.py DiGEST-fonts-verified.zip
+```
+
+If a download, checksum or certificate check fails, stop; do not bypass TLS or substitute other font bytes. The local ZIP and font binaries are ignored by Git and must not be added to the repository. See [NOTICE](NOTICE.md) for provenance and license separation.
 
 ## D1 session library (Python only)
 
@@ -36,6 +107,6 @@ The [D3 interface](docs/PERSISTENCE-D3.md) adds an explicit prepared-confirmatio
 
 ## Development priorities
 
-The launcher and core native checks are accepted on the exact M5 candidate. Proceed with the synthetic local LIVE cycle (D), source-neutral Chronicle study and separately scoped consumer development (E), then Playground/creative work (F). Each implementation and acceptance retains its own scope and gates; no historical oracle PASS or release is implied. No changes to DES production, automatic updates, Actions, public distribution or migration are authorized.
+Future development covers the synthetic local lifecycle (D), source-neutral data exchange and consumer development (E), then Playground and creative work (F). Genesis Origin is not integrated into this version. Each implementation retains its own acceptance scope. No production Garden changes, automatic updates or LIVE migration are implied by this source distribution.
 
-See [NOTICE](NOTICE.md) for pending licensing and output attribution. Historical laboratory materials retain their original working title and version. GitHub repository ID: 1472046653.
+See [NOTICE](NOTICE.md) and [OUTPUT-TERMS.md](OUTPUT-TERMS.md) for licensing and output attribution. Historical laboratory materials retain their original working title and version. The first Git commit's manifest listed `.gitignore` before the file was restored at bootstrap (see CHANGELOG); this historical discrepancy is retained rather than rewriting the original commit.
