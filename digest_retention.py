@@ -46,7 +46,7 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
             require(len(entries)<MAX_ENTRIES,'Directory entry budget')
             entries[entry.name]=entry.stat(follow_symlinks=False)
     require(not {'live.json','live.lock'} & set(entries),'Not an active work directory')
-    issues=[]; rows=[]; seen={}; conflicts=set(); work_rows={}; origins={}
+    issues=[]; rows=[]; seen={}; conflicts=set(); work_rows={}; origins={}; e1_seen={}; modes={}
     def issue(name, reason):issues.append({'name':name,'reason':reason})
     for name in sorted(set(entries)-set(expected)):
         issue(name,'ORPHAN_TEMP' if name.startswith(('.digest-export-','.digest-save-')) else 'UNREGISTERED')
@@ -70,12 +70,23 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
             if wid in origins and origins[wid]!=origin_sha:
                 conflicts.add(wid)
             origins[wid]=origin_sha
+            mode='e1_binding' in c['receipt']
+            if wid in modes and modes[wid]!=mode:conflicts.add(wid)
+            modes[wid]=mode
             for record in (c,p):
                 if record is None:continue
                 k=(wid,record['revision']);v=s.seal(record)['sha256']
                 if k in seen and seen[k]!=v:conflicts.add(wid)
                 seen[k]=v
+                binding=record['receipt'].get('e1_binding')
+                if binding is not None:
+                    floor=origin['intent'].get('e1_fork')
+                    if floor is not None and record['revision']==1:binding=floor['floor']
+                    e1_seen.setdefault(wid,{})[record['revision']]=binding
             info={**row,'bytes':len(raw),'work_id':wid,'renderer':c['receipt']['d1_receipt']['renderer'],'revision':rev,'commit_id':c['commit_id'],'origin_sha256':origin_sha}
+            if mode:
+                binding=c['receipt']['e1_binding'];effective=e1_seen[wid][rev]['watermark']
+                info.update(e1_binding_sha256=d.digest(d.canonical(binding)),effective_watermark_sha256=None if effective is None else d.digest(d.canonical(effective)))
             rows.append(info);work_rows.setdefault(wid,[]).append(info)
         except (ValueError,OSError,TypeError,KeyError,AttributeError,OverflowError,RecursionError):
             issue(n,'INVALID_OR_UNREADABLE')
@@ -95,11 +106,18 @@ def plan(directory, catalog, *, keep_latest=2, soft_budget=64*1024*1024):
         for entry in it:
             require(len(names)<MAX_ENTRIES,'Directory entry budget');names.add(entry.name)
     for n in sorted(set(entries)-names):issue(n,'VANISHED_DURING_SCAN')
+    if e1_seen:
+        import digest_e1_binding as e
+        for wid,observed in e1_seen.items():
+            ordered=sorted(observed.items())
+            try:
+                for (a,x),(b,y) in zip(ordered,ordered[1:]):e.observed_follows(x,y,b-a)
+            except (ValueError,TypeError,KeyError):issue(wid,'OBSERVED_E1_CONTINUITY_CONFLICT')
     for wid in sorted(conflicts):issue(wid,'OBSERVED_LINEAGE_CONFLICT')
     for group in work_rows.values():
         latest=set(sorted({row['revision'] for row in group},reverse=True)[:keep_latest])
         pinned={row['revision'] for row in group if row['pinned']}
         for row in group:
             row['decision']='HOLD' if issues else 'KEEP_PINNED' if row['revision'] in pinned else 'KEEP_RECENT' if row['revision'] in latest else 'REVIEW_OLDER'
-    body={'schema':'digest-retention-plan/0.2','policy':{'keep_latest':keep_latest,'soft_budget':soft_budget},'catalog_sha256':d.digest(d.canonical(sorted(expected.values(),key=lambda x:x['name']))),'logical_bytes':logical,'over_soft_budget':logical>soft_budget,'entries':rows,'issues':sorted(issues,key=lambda x:(x['name'],x['reason'])),'status':'HOLD' if issues else 'REVIEW','deletion_authorized':False,'publication_authorized':False}
+    body={'schema':'digest-retention-plan/0.3-experimental' if e1_seen else 'digest-retention-plan/0.2','policy':{'keep_latest':keep_latest,'soft_budget':soft_budget},'catalog_sha256':d.digest(d.canonical(sorted(expected.values(),key=lambda x:x['name']))),'logical_bytes':logical,'over_soft_budget':logical>soft_budget,'entries':rows,'issues':sorted(issues,key=lambda x:(x['name'],x['reason'])),'status':'HOLD' if issues else 'REVIEW','deletion_authorized':False,'publication_authorized':False}
     return {'body':body,'sha256':d.digest(d.canonical(body))}

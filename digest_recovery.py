@@ -23,7 +23,9 @@ def _verified(raw, expected_sha256):
 
 def _description(raw, current, previous):
     origin=s.parse_envelope(raw)[2]
-    return {'schema':('digest-checkpoint-receipt/0.2' if origin is not None else 'digest-checkpoint-receipt/0.1'),
+    binding=current['receipt'].get('e1_binding')
+    return {'schema':('digest-checkpoint-receipt/0.3-experimental' if binding is not None else 'digest-checkpoint-receipt/0.2' if origin is not None else 'digest-checkpoint-receipt/0.1'),
+            **({} if binding is None else {'e1_binding_sha256':d.digest(d.canonical(binding)), 'watermark_sha256':None if binding['watermark'] is None else d.digest(d.canonical(binding['watermark'])), 'fork_continuity_sha256':None if 'e1_fork' not in origin['intent'] else d.digest(d.canonical(origin['intent']['e1_fork']))}),
             **({} if origin is None else {'origin_sha256':d.digest(d.canonical(origin))}),
             'archive_sha256':d.digest(raw),'bytes':len(raw),
             'work_id':current['receipt']['work_id'],
@@ -127,6 +129,8 @@ def fork_plan(raw, *, expected_sha256, revision):
     if type(revision) is not int:raise ValueError('Explicit integer revision required')
     selected=next((x for x in (c,p) if x is not None and x['revision']==revision),None)
     if selected is None:raise RecoveryConflict('Requested revision not retained in backup')
+    if 'e1_binding' in selected['receipt']:
+        raise RecoveryConflict('E1 fork policy not accepted; explicit HOLD')
     doc=d.load(selected['session'],expected_sha256=d.digest(selected['session']))
     anchor=None if doc['engine']['renderer']=='signal-bars' else d.make_anchor(selected['input'],selected['state'])
     draft=d.build(doc['mapping_session'],anchor)
@@ -148,3 +152,28 @@ def genesis_fork_plan(raw, *, expected_sha256, revision):
                   source_session_sha256=d.digest(selected['session']),
                   source_origin_sha256=None if origin is None else d.digest(d.canonical(origin)))
     return {'draft':plan['draft'],'source':source}
+
+
+def e1_fork_plan(raw, *, expected_sha256, revision, expected_latest_revision):
+    """Pinned current/previous only; not a claim of globally latest source."""
+    import digest_e1_binding as e
+    c,p=_verified(raw,expected_sha256);_,_,origin=s.parse_envelope(raw)
+    if type(revision) is not int or type(expected_latest_revision) is not int or c['revision']!=expected_latest_revision:
+        raise RecoveryConflict('Explicit pinned latest revision required')
+    selected=next((x for x in (c,p) if x is not None and x['revision']==revision),None)
+    if selected is None or 'e1_binding' not in selected['receipt'] or selected['receipt']['d1_receipt']['renderer']!='signal-bars':
+        raise RecoveryConflict('Retained E1 Signal Bars revision required')
+    historical=selected['receipt']['e1_binding']; latest=c['receipt']['e1_binding']
+    # Defer recursive E1 lineage rather than conflate inherited floor ownership.
+    if 'e1_fork' in origin['intent']:
+        raise RecoveryConflict('Nested E1 fork HOLD')
+    draft=selected['session'];floor=e.metadata(latest)
+    e.observed_follows(historical,floor,c['revision']-revision)
+    source={'source_archive_sha256':expected_sha256,'source_work_id':selected['receipt']['work_id'],
+        'source_revision':revision,'source_commit_id':selected['commit_id'],'source_commit_receipt_sha256':selected['commit_receipt_sha256'],
+        'source_session_sha256':d.digest(draft),'source_svg_sha256':d.digest(selected['svg']),
+        'source_state_sha256':selected['commit_receipt']['state_sha256'],'source_origin_sha256':d.digest(d.canonical(origin)),
+        'draft_sha256':d.digest(draft)}
+    continuity={'historical_binding_sha256':d.digest(d.canonical(historical)), 'floor':floor,
+                'floor_revision':c['revision'],'floor_commit_id':c['commit_id']}
+    return {'draft':draft,'source':source,'historical':e.metadata(historical),'continuity':continuity}

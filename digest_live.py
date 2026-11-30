@@ -39,6 +39,7 @@ class _Draft:
     session: bytes
     sha256: str
     renderer: str
+    e1_metadata: bytes | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -122,6 +123,8 @@ class LiveWork:
         self._lock = Lock()
         self._work = _Work()
         self._origin_intent_sha256 = None
+        self._e1_enabled = False
+        self._e1_floor = None
 
     def _base(self, live_revision, draft_revision):
         w = self._work
@@ -144,15 +147,34 @@ class LiveWork:
     def stage(self, data, *, expected_sha256, live_revision, draft_revision):
         """Import/edit an explicit canonical D1 draft; never promote on import."""
         with self._lock:
+            if self._e1_enabled:
+                raise Conflict('E1 work requires explicit bound source stage')
             w = self._base(live_revision, draft_revision)
-            doc = d.load(data, expected_sha256=expected_sha256)
-            _continuity(doc, w.live)
-            draft = _Draft(w.draft_revision + 1, live_revision, data,
-                           d.digest(data), doc['engine']['renderer'])
-            result = {'draft_revision': draft.revision, 'live_revision': draft.base,
-                      'session_sha256': draft.sha256, 'renderer': draft.renderer}
-            self._work = replace(w, draft_revision=draft.revision, draft=draft, pending=None)
-            return result
+            return self._stage(w, data, expected_sha256, live_revision)
+
+    def _stage(self, w, data, expected_sha256, live_revision, metadata=None):
+        doc = d.load(data, expected_sha256=expected_sha256)
+        _continuity(doc, w.live)
+        draft = _Draft(w.draft_revision + 1, live_revision, data,
+                       d.digest(data), doc['engine']['renderer'], metadata)
+        result = {'draft_revision': draft.revision, 'live_revision': draft.base,
+                  'session_sha256': draft.sha256, 'renderer': draft.renderer}
+        self._work = replace(w, draft_revision=draft.revision, draft=draft, pending=None)
+        return result
+
+    def stage_e1(self, *, live_revision, draft_revision, **source):
+        """Explicit synthetic-only E1 proposal. No disk or confirmed watermark update."""
+        import digest_e1_binding as e
+        with self._lock:
+            if not self._e1_enabled or self._origin_intent_sha256 is None:
+                raise Conflict('Explicit E1 Genesis required')
+            w = self._base(live_revision, draft_revision)
+            if self._e1_floor is not None and w.live is None:
+                raise Conflict('First E1 fork draft is fixed; review historical revision')
+            previous = None if w.live is None else _json(w.live.preview.receipt)['e1_binding']
+            if self._e1_floor is not None and w.live.revision==1:previous=self._e1_floor
+            data, metadata = e.prepare(previous, **source)
+            return self._stage(w, data, d.digest(data), live_revision, metadata)
 
     def preview(self, *, live_revision, draft_revision):
         """Render exact draft once. A valid new attempt invalidates previous approval."""
@@ -188,11 +210,16 @@ class LiveWork:
             if d.canonical(r['receipt']) != d.canonical(expected):
                 raise ValueError('D1 preview receipt mismatch')
             pid = _id()
-            receipt = d.canonical({'schema': ('digest-local-preview/0.2' if self._origin_intent_sha256 is not None else 'digest-local-preview/0.1'), 'work_id': self._id,
+            extra = {}
+            if self._e1_enabled:
+                import digest_e1_binding as e
+                if draft.e1_metadata is None: raise Conflict('Missing E1 metadata')
+                extra['e1_binding'] = e.bind(draft.e1_metadata, draft.session, svg, expected)
+            receipt = d.canonical({'schema': ('digest-local-preview/0.3' if self._e1_enabled else 'digest-local-preview/0.2' if self._origin_intent_sha256 is not None else 'digest-local-preview/0.1'), 'work_id': self._id,
                                    'preview_id': pid, 'base_live_revision': draft.base,
                                    'draft_revision': draft.revision, 'd1_receipt': expected,
                                    'publication_authorized': False,
-                                   **self._origin_fields(w)})
+                                   **self._origin_fields(w), **extra})
             pending = _Preview(pid, draft, svg, state, target, receipt, d.digest(receipt))
             result = _artifact(pending)
             self._work = replace(w, pending=pending)
@@ -263,6 +290,7 @@ class LiveWork:
             proposal = LiveWork()
             proposal._id = self._id
             proposal._origin_intent_sha256 = self._origin_intent_sha256
+            proposal._e1_enabled = self._e1_enabled
             proposal._work = before
             proposal.confirm(**approval)
             return PreparedConfirmation(self, before, proposal._work)
@@ -307,6 +335,7 @@ class LiveWork:
                      pending, key, d.canonical(c))
         w = cls()
         w._id = c['work_id']
+        w._e1_enabled = 'e1_binding' in p
         if 'origin_binding' in p:
             w._origin_intent_sha256 = p['origin_binding']['intent_sha256']
         w._work = _Work(draft_revision=draft.revision, live=live)

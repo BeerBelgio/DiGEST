@@ -54,6 +54,18 @@ class DurableWork:
         return w
 
     @classmethod
+    def create_e1(cls, directory):
+        """Experimental opt-in only; never migrates an existing work."""
+        w=cls.create_genesis(directory)
+        w._work._e1_enabled=True
+        return w
+
+    def stage_e1(self, **source):
+        with self._lock:
+            self._ready()
+            return self._work.stage_e1(**source)
+
+    @classmethod
     def create_fork(cls, directory, raw, *, expected_sha256, revision):
         """Validate exact source bytes, then stage the selected immutable fork draft."""
         import digest_recovery as r
@@ -62,6 +74,19 @@ class DurableWork:
         w._origin_intent=g.intent(w._work.status()['work_id'],plan['source'])
         w._work._origin_intent_sha256=g.sha(w._origin_intent)
         w.stage(plan['draft'],expected_sha256=d.digest(plan['draft']),live_revision=0,draft_revision=0)
+        return w
+
+    @classmethod
+    def create_e1_fork(cls, directory, raw, *, expected_sha256, revision, expected_latest_revision):
+        """Explicit fork of retained E1 revision; floor from same pinned archive only."""
+        import digest_recovery as r
+        import chronicle_adapter as c
+        plan=r.e1_fork_plan(raw,expected_sha256=expected_sha256,revision=revision,expected_latest_revision=expected_latest_revision)
+        w=cls.create(directory)
+        w._origin_intent=g.intent(w._work.status()['work_id'],plan['source'],e1_fork=plan['continuity'])
+        w._work._origin_intent_sha256=g.sha(w._origin_intent)
+        w._work._e1_enabled=True;w._work._e1_floor=plan['continuity']['floor']
+        w._work._stage(w._work._work,plan['draft'],d.digest(plan['draft']),0,c.canonical(plan['historical']))
         return w
 
     def origin_intent(self):
@@ -87,7 +112,9 @@ class DurableWork:
             raise ReconciliationRequired('Archive changed during open')
         w=cls(store, work, ack['archive_sha256'])
         w._origin=record.get('origin')
-        if w._origin is not None: w._origin_intent=w._origin['intent']
+        if w._origin is not None:
+            w._origin_intent=w._origin['intent']
+            if 'e1_fork' in w._origin_intent:w._work._e1_floor=w._origin_intent['e1_fork']['floor']
         return w
 
     def _ready(self):
