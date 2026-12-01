@@ -1,0 +1,80 @@
+{
+  "schema": "studio37-lab-input/0.1",
+  "fixture": "SYNTHETIC_NOT_LIVE",
+  "counts": {
+    "RELEASES": 4,
+    "COMMITS": 28,
+    "MERGES": 2,
+    "BUILDS": 5,
+    "REVISIONS": 1,
+    "TEST SESSIONS": 2,
+    "PROJECTS": 8,
+    "ACTIVITIES": 9
+  },
+  "nuclei": [
+    {
+      "id": "lab-nucleus-00",
+      "pid": 0,
+      "phase": "FINAL",
+      "observed": 22,
+      "cycles": 3,
+      "mixed": true
+    },
+    {
+      "id": "lab-nucleus-01",
+      "pid": 1,
+      "phase": "FINAL",
+      "observed": 18,
+      "cycles": 2,
+      "mixed": false
+    },
+    {
+      "id": "lab-nucleus-02",
+      "pid": 2,
+      "phase": "STAGING",
+      "observed": 4,
+      "cycles": 2,
+      "mixed": false
+    },
+    {
+      "id": "lab-nucleus-03",
+      "pid": 3,
+      "phase": "PENDING",
+      "observed": 6,
+      "cycles": 0,
+      "mixed": false
+    },
+    {
+      "id": "lab-nucleus-04",
+      "pid": 4,
+      "phase": "UNVERIFIED",
+      "observed": 8,
+      "cycles": 1,
+      "mixed": false
+    },
+    {
+      "id": "lab-nucleus-05",
+      "pid": 5,
+      "phase": "CANDIDATE",
+      "observed": 10,
+      "cycles": 2,
+      "mixed": false
+    },
+    {
+      "id": "lab-nucleus-06",
+      "pid": 6,
+      "phase": "FINAL",
+      "observed": 12,
+      "cycles": 0,
+      "mixed": false
+    },
+    {
+      "id": "lab-nucleus-07",
+      "pid": 7,
+      "phase": "STAGING",
+      "observed": 14,
+      "cycles": 1,
+      "mixed": false
+    }
+  ]
+}

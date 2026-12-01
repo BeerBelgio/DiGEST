@@ -1,6 +1,6 @@
 # DiGEST — development and distribution notice
 
-**0.6.0 · STAGING / PARTIAL — 30 November 2026.**
+**0.14.0 · STAGING / PARTIAL — 1 December 2026.**
 
 DiGEST (Digital Generative EcoSystem Tool) is developed by BeerBelgio. This notice identifies the scope of the software license and separate artistic permissions for the version expressly published by BeerBelgio. Earlier private development notices are historical records, not grants of additional rights. Private preparation does not authorize public distribution. Existing third-party licenses and notices remain applicable.
 
@@ -34,3 +34,5 @@ See [Third-party dependencies](docs/THIRD-PARTY-NOTICES.md) for the version-spec
 ## Distribution boundary
 
 The owner-approved SVG-only PUBLIC / STAGING distribution gate does not close the historical XML/raster oracle (BLOCKED / NOT_RUN), certify FINAL or activate Garden LIVE. This notice does not itself change repository visibility. Software and output permissions apply to the authorized published version, not unrelated private material. No trademark clearance or legal certification is represented. Commercial arrangements are handled individually in writing.
+
+The integrated `application/` source is within the same distribution terms when expressly published by BeerBelgio. Its frozen 0.13.0 core preserves the original notices verbatim. No dependency binaries, fonts, owner archives or WildFlowers implementation are supplied; no additional artistic rights are granted.

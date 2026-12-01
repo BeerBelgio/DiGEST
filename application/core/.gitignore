@@ -1,0 +1,17 @@
+.venv/
+workspace/
+__pycache__/
+*.py[cod]
+.DS_Store
+runtime/resources/assets/fonts/**/*.woff2
+
+.env
+.env.*
+*.sqlite*
+*.db
+*.woff
+*.woff2
+*.ttf
+*.otf
+*.zip
+*.log

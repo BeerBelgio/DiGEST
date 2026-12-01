@@ -1,0 +1,1 @@
+{"schema":"lab-capabilities/0.1-proposal","id":"studio37","name":"Spathiphyllum / Studio 37","status":"private synthetic verified renderer","input_contract":"studio37-lab-input/0.1","stateful":true,"nuclei":[8],"counter_count":8,"output":["image/svg+xml"],"notes":"Inventory only; not a plugin registry or frozen engine API."}

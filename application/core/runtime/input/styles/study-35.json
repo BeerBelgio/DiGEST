@@ -1,0 +1,17 @@
+{
+  "leaf_shrink": 0.9,
+  "canopy_spread": 1.0,
+  "canopy_outward_bias": 1.28,
+  "canopy_center_relief": 1.82,
+  "basal_divergence": 1.38,
+  "root_irregularity": 1.0,
+  "basal_root_variation": 1.55,
+  "collar_variation": 1.0,
+  "spathe_outline": "#7B6D5E",
+  "spathe_outline_width": 1.05,
+  "petiole_shortening": 0.18,
+  "petiole_straightening": 0.92,
+  "lamina_turn": 8.5,
+  "secondary_root_flow": 0.84,
+  "juvenile_petiole_bias": 0.16
+}

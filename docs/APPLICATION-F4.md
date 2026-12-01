@@ -1,0 +1,18 @@
+# F0–F4 — integrated local application / 0.14.0
+
+1 December 2026 · PUBLIC / STAGING / PARTIAL candidate. Owner authorized preparation of the public consolidation PR after accepting F4. No automatic release, merge, or production activation. The historical XML/raster oracle remains BLOCKED / NOT_RUN.
+
+`application/` is the accepted flat F4 layout: `app/` contains the three local HTTP modules and shared browser UI; `core/` is the exact already-public 0.13.0 tree (`fc0e45235d8266ff6e15d93ce3da4d5e43c68db1`, `0e9b893472250cf80f7886be591fb6ebf551480f`, 158 paths). The frozen snapshot is intentionally retained alongside the existing root implementation so old paths and the original core pin remain valid. Git reuses identical blobs. No change to D/E runtime, artwork, schemas or persistence. Only root documentation/manifest and the new subtree are introduced. Use `application/START.command`, not the historical root launcher, for the integrated app.
+
+- F1: synthetic dataset and fixed author mapping, explicit plan, preview and SVG export using E2b/D1.
+- F2: named works, DurableWork E2b create/open, review and atomic confirm; exact saved bytes, revisions and state; fixed preset/source per work, correction explicit, no new persistence.
+- F3: LIVE loads and exports verified confirmed artifacts on demand; no rendering, writes, polling or automatic promotion. Drafts remain isolated. Uncertain confirmation HOLD.
+- F4: one launcher, external environment/fonts/workspace, temporary verified core staging, targeted acceptance and preserved rollback. Loopback-only random port and authorized POSTs; not a multiuser or network-exposed service.
+
+## Evidence and limits
+
+F1: 15/15 HTTP tests, owner acceptance and inspected synthetic exports. F2: 20/20 added tests; native Intel four previews, two processes, both renderers R1/R2 and exact reopening, zero confirm/reopen render calls. F3: 12/12 added tests; native Intel four previews, 12 verified LIVE reads, two processes, zero LIVE render calls/writes, exact reopening and owner browser acceptance. Spatophillium evidence peak 12→22 in native F2/F3. F4: 5 added tests, 52/52 total in the private candidate with real Signal Bars and Studio37 transport double; sampled rollback F4→F3 exact for Signal Bars. Owner reported successful F4 use; Intel/M5 F4 terminal logs were not supplied, so machine-specific gate results are not independently attested. No fresh native gate is claimed for this public packaging change. Existing D/E acceptance is carried by exact core identity, not rerun here.
+
+Public packaging retains app modules, JS/CSS, core and launcher behavior. Only status labels, source-distribution metadata/documentation/manifests and the QA-specific owner export comparison are changed; generic archive auditing and acceptance remain. Private dossiers, personal export/hash, work archives, local logs, font binaries, credentials, dependency binaries, private Garden source/assets and all WildFlowers implementation are excluded. The disabled WildFlowers catalog entry is a placeholder, not a distributed renderer. Existing licenses and artistic attribution terms are unchanged; see [NOTICE](../NOTICE.md), [LICENSE](../LICENSE.md), [OUTPUT-TERMS](../OUTPUT-TERMS.md). No legal or security certification is implied. Local synthetic LIVE is not the profile Garden or public publishing.
+
+No acquisition/Collector, real input integration, automatic publication, artistic evolution, redesign, preset migration, automatic backup/deletion or new renderer. Keep historical XML/raster oracle separate. See [start instructions](../application/START-HERE.md).

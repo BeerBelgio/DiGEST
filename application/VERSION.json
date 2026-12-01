@@ -1,0 +1,12 @@
+{
+  "version": "0.14.0",
+  "status": "PUBLIC_STAGING_CANDIDATE",
+  "phase": "F4",
+  "core_version": "0.13.0",
+  "core_commit": "fc0e45235d8266ff6e15d93ce3da4d5e43c68db1",
+  "core_tree": "0e9b893472250cf80f7886be591fb6ebf551480f",
+  "publication_authorized": false,
+  "native_f4_intel": "OWNER_ACCEPTED_LOG_NOT_SUPPLIED",
+  "native_f4_m5": "OWNER_ACCEPTED_LOG_NOT_SUPPLIED",
+  "browser_f4": "OWNER_ACCEPTED"
+}
