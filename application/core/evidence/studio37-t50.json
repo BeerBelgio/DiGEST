@@ -1,0 +1,252 @@
+{
+  "anchor": {
+    "input": {
+      "counts": {
+        "ACTIVITIES": 9,
+        "BUILDS": 5,
+        "COMMITS": 11,
+        "MERGES": 2,
+        "PROJECTS": 8,
+        "RELEASES": 3,
+        "REVISIONS": 1,
+        "TEST SESSIONS": 2
+      },
+      "fixture": "SYNTHETIC_NOT_LIVE",
+      "nuclei": [
+        {
+          "cycles": 0,
+          "id": "lab-nucleus-00",
+          "mixed": false,
+          "observed": 0,
+          "phase": "FINAL",
+          "pid": 0
+        },
+        {
+          "cycles": 1,
+          "id": "lab-nucleus-01",
+          "mixed": false,
+          "observed": 2,
+          "phase": "CANDIDATE",
+          "pid": 1
+        },
+        {
+          "cycles": 2,
+          "id": "lab-nucleus-02",
+          "mixed": false,
+          "observed": 4,
+          "phase": "STAGING",
+          "pid": 2
+        },
+        {
+          "cycles": 0,
+          "id": "lab-nucleus-03",
+          "mixed": false,
+          "observed": 6,
+          "phase": "PENDING",
+          "pid": 3
+        },
+        {
+          "cycles": 1,
+          "id": "lab-nucleus-04",
+          "mixed": false,
+          "observed": 8,
+          "phase": "UNVERIFIED",
+          "pid": 4
+        },
+        {
+          "cycles": 2,
+          "id": "lab-nucleus-05",
+          "mixed": false,
+          "observed": 10,
+          "phase": "CANDIDATE",
+          "pid": 5
+        },
+        {
+          "cycles": 0,
+          "id": "lab-nucleus-06",
+          "mixed": false,
+          "observed": 12,
+          "phase": "FINAL",
+          "pid": 6
+        },
+        {
+          "cycles": 1,
+          "id": "lab-nucleus-07",
+          "mixed": false,
+          "observed": 14,
+          "phase": "STAGING",
+          "pid": 7
+        }
+      ],
+      "schema": "studio37-lab-input/0.1"
+    },
+    "input_sha256": "2f557c5217cd636bffdbf466dfc5153e22ff98f25df943948475f896d034c199",
+    "kind": "studio37-checkpoint/0.1",
+    "state": {
+      "policy": "STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED",
+      "project_data_quality": "STATUS_VERIFIED_EVIDENCE_PARTIAL__NOT_AGE",
+      "projects": {
+        "lab-nucleus-00": {
+          "biomass": 0,
+          "cycle_peak": 0,
+          "evidence_peak": 0,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 0
+        },
+        "lab-nucleus-01": {
+          "biomass": 0.133122,
+          "cycle_peak": 1,
+          "evidence_peak": 2,
+          "maturity": 0.67,
+          "phase": "CANDIDATE",
+          "pid": 1
+        },
+        "lab-nucleus-02": {
+          "biomass": 0.248523,
+          "cycle_peak": 2,
+          "evidence_peak": 4,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 2
+        },
+        "lab-nucleus-03": {
+          "biomass": 0.348561,
+          "cycle_peak": 0,
+          "evidence_peak": 6,
+          "maturity": 0.83,
+          "phase": "PENDING",
+          "pid": 3
+        },
+        "lab-nucleus-04": {
+          "biomass": 0.435282,
+          "cycle_peak": 1,
+          "evidence_peak": 8,
+          "maturity": 0.25,
+          "phase": "UNVERIFIED",
+          "pid": 4
+        },
+        "lab-nucleus-05": {
+          "biomass": 0.510458,
+          "cycle_peak": 2,
+          "evidence_peak": 10,
+          "maturity": 0.67,
+          "phase": "CANDIDATE",
+          "pid": 5
+        },
+        "lab-nucleus-06": {
+          "biomass": 0.575627,
+          "cycle_peak": 0,
+          "evidence_peak": 12,
+          "maturity": 1.0,
+          "phase": "FINAL",
+          "pid": 6
+        },
+        "lab-nucleus-07": {
+          "biomass": 0.632121,
+          "cycle_peak": 1,
+          "evidence_peak": 14,
+          "maturity": 0.42,
+          "phase": "STAGING",
+          "pid": 7
+        }
+      },
+      "schema_version": "0.1.0",
+      "status": "STUDY37_PRIVATE_LAB_PROPOSAL_NOT_LIVE"
+    },
+    "state_sha256": "ab38cf9abb1a3e6c1d74e2e2e4dbcfcffcc5e29eaa2c1201e8ed518c42b69881"
+  },
+  "components": {
+    "anchor": "1aec4011bc3bbb3197e782643a1a73d7c7e84017e42bee8c52f05eee011ce1cc",
+    "dataset": "0c2a3f8599151568a72116320c1f8099219fd36b2bf546e43b8f4992359ad688",
+    "preset": "d178f57c02c68202137906204fa6469d76190e54473b941f825eff605ae96a45",
+    "timeline": "3f38510238a6118a27ff610c23e60011afd309506d0bfd56d595a5152987c41e"
+  },
+  "engine": {
+    "baseline_commit": "e2400cea233117e3b9632054921a03911ac6b6b0",
+    "input_schema": "studio37-lab-input/0.1",
+    "mapping_schema": "aglab-mapping-session/0.1",
+    "renderer": "studio37",
+    "runtime_manifest_sha256": "1a64034f5a2a2a5976b07eba8f2d7b807e203b02c3a797e31610c9166665c911",
+    "state_policy": "STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED",
+    "state_schema": "0.1.0"
+  },
+  "mapping_session": {
+    "dataset": {
+      "metrics": [
+        {
+          "id": "activity",
+          "label": "Activity",
+          "quality": "synthetic",
+          "unit": "events",
+          "value": 0
+        },
+        {
+          "id": "cycles",
+          "label": "Cycles",
+          "quality": "synthetic",
+          "unit": "events",
+          "value": 0
+        },
+        {
+          "id": "commits",
+          "label": "Commits",
+          "quality": "synthetic",
+          "unit": "events",
+          "value": 11
+        },
+        {
+          "id": "audience",
+          "label": "Audience",
+          "quality": "synthetic",
+          "unit": "people",
+          "value": 24
+        },
+        {
+          "id": "unknown",
+          "label": "Unavailable",
+          "quality": "missing",
+          "unit": "events",
+          "value": null
+        }
+      ],
+      "source": "synthetic-demo"
+    },
+    "preset": {
+      "renderer": "studio37",
+      "rules": [
+        {
+          "curve": "linear",
+          "gain": 1,
+          "source": "commits",
+          "target": "count:COMMITS"
+        },
+        {
+          "curve": "linear",
+          "gain": 1,
+          "source": "activity",
+          "target": "nucleus:0:observed"
+        },
+        {
+          "curve": "linear",
+          "gain": 1,
+          "source": "cycles",
+          "target": "nucleus:0:cycles"
+        }
+      ]
+    },
+    "schema": "aglab-mapping-session/0.1",
+    "timeline": {
+      "rates": {
+        "activity": 5,
+        "audience": 3,
+        "commits": 5,
+        "cycles": 1,
+        "unknown": 0
+      },
+      "tick": 50
+    }
+  },
+  "publication_authorized": false,
+  "schema": "digest-lab-session/0.1"
+}
