@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import stat
 
-from . import preserved as P
+from . import preserved as P, revision
 from ._posix import UncertainCommit, replace_checked, sync_directory
 
 
@@ -21,7 +21,7 @@ class Request:
     result_sha256: tuple[str, ...]
 
 
-def apply(root, work_id, action, expected, payload, *, authorize=None, fault=None):
+def apply(root, work_id, action, expected, payload, *, authorize=None, fault=None, core=None):
     """Apply one explicit action; no generic save/body write or legacy inheritance.
 
     authorize(Request) must return exactly True, under lock, for this exact plan.
@@ -34,7 +34,7 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
     P.uid(work_id)
     if expected is not None:
         P.hex_digest(expected)
-    P.need(action in ('prepare', 'review', 'confirm', 'discard', 'reconcile', 'restore'), 'ACTION')
+    P.need(action in ('prepare', 'prepare_counter', 'review', 'confirm', 'discard', 'reconcile', 'restore'), 'ACTION')
     root = Path(root)
     P.need(root.is_absolute() and root.resolve(strict=True) == root, 'WORK_PATH')
     info = root.stat()
@@ -59,7 +59,7 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
         return raw
 
     def check(raw):
-        b = P.decode(raw)
+        b = revision.decode(raw, core=core)
         P.need(b['work_id'] == work_id, 'WORK_ID')
         return b
 
@@ -82,12 +82,17 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
             P.need(b['intent'] is None or action == 'reconcile', 'UNCERTAIN')
             steps = []
             if action == 'prepare':
+                P.need(b['schema'] == P.SCHEMA, 'COUNTER_CLOSED')
                 P.exact(payload, 'snapshot preview_id')
                 P.uid(payload['preview_id'])
                 s = payload['snapshot']
                 P.check_snapshot(s)
                 P.need(q is None and (c is None or P.canon(c['snapshot']) == P.canon(s)), 'BUSY_OR_CONTINUITY')
                 b['pending'] = dict(snapshot=s, receipt=P.receipt_for(work_id, c, s, 1 if c is None else c['revision'] + 1, payload['preview_id']), approval=None)
+            elif action == 'prepare_counter':
+                s = revision.prepare(b, payload, core)
+                b['schema'] = revision.SCHEMA
+                b['pending'] = dict(snapshot=s, receipt=P.receipt_for(work_id, c, s, 2, payload['preview_id']), approval=None)
             elif action == 'review':
                 P.exact(payload, 'receipt approval_id')
                 P.uid(payload['approval_id'])
@@ -97,6 +102,8 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
                 P.exact(payload, 'receipt')
                 P.need(q and P.canon(q['receipt']) == P.canon(payload['receipt']), 'DISCARD')
                 b['pending'] = None
+                if b['schema'] == revision.SCHEMA:
+                    b['schema'] = P.SCHEMA
             else:
                 P.exact(payload, 'receipt approval')
                 def matches(item):
@@ -108,7 +115,8 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
                     b.update(previous=c, current=dict(parent=P.record_hash(c), revision=q['receipt']['revision'], **q), pending=None)
                     steps.append(P.seal(b))
                 else:
-                    P.need(any(matches(x) and b['intent'] in (None, P.intent_for(x)) for x in (q, c)), 'RECONCILE')
+                    items = (q if q is not None else c,) if b['schema'] == revision.SCHEMA else (q, c)
+                    P.need(any(matches(x) and b['intent'] in (None, P.intent_for(x)) for x in items), 'RECONCILE')
                 b['intent'] = None
             steps.append(P.seal(b))
         for raw in steps:

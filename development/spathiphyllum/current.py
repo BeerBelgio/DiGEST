@@ -7,7 +7,7 @@ This verifies bindings, not source authenticity or SVG display safety.
 import base64
 from dataclasses import dataclass
 
-from . import preserved as P
+from . import preserved as P, revision as successor
 
 
 @dataclass(frozen=True)
@@ -25,7 +25,7 @@ class Selection:
 
 
 def select(raw, *, expected, work_id, revision, receipt_sha256,
-           artifact_sha256, state_sha256, represented_sha256):
+           artifact_sha256, state_sha256, represented_sha256, core=None):
     """Resolve exact current; never pending/previous or an uncertain intent.
 
     The trusted caller supplies immutable captured bytes and reviewed bindings.
@@ -38,7 +38,7 @@ def select(raw, *, expected, work_id, revision, receipt_sha256,
     for value in (expected, receipt_sha256, artifact_sha256,
                   state_sha256, represented_sha256):
         P.hex_digest(value)
-    body = P.decode(raw)
+    body = successor.decode(raw, core=core)
     P.need(P.sha(raw) == expected, 'CAS')
     P.need(body['work_id'] == work_id, 'WORK_ID')
     record = body['current']

@@ -40,3 +40,10 @@ This adapter is not yet attached to the existing server or a real work.
 See [FC04D.md](FC04D.md) for the narrow panel-only transform, original font
 bindings and synthetic structural/raster qualification. No journal successor
 or real rendering is enabled.
+
+## FC04e increment
+
+See [FC04E.md](FC04E.md) for the versioned coordinated counter/panel revision,
+read-only proposal, guarded admission and synthetic continuity/rollback tests.
+V1 remains readable. Operational authority, restart admission and deployment
+remain blocked.

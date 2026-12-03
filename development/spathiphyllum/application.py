@@ -11,9 +11,9 @@ from pathlib import Path
 import stat
 from threading import RLock
 
-from . import current, guarded, preserved as P
+from . import current, guarded, preserved as P, revision
 
-_MUTATIONS = frozenset(('prepare', 'review', 'confirm', 'discard', 'reconcile'))
+_MUTATIONS = frozenset(('prepare', 'prepare_counter', 'review', 'confirm', 'discard', 'reconcile'))
 
 
 def _regular(fd):
@@ -32,7 +32,7 @@ class Application:
     required before reopening a work whose acknowledgment was lost.
     """
 
-    def __init__(self, root, work_id, *, authorize):
+    def __init__(self, root, work_id, *, authorize, core=None):
         P.uid(work_id)
         if not callable(authorize):
             raise PermissionError('AUTHORITY_REQUIRED')
@@ -43,6 +43,7 @@ class Application:
         self._identity = (info.st_dev, info.st_ino)
         self._work = work_id
         self._authorize = authorize
+        self._core = None if core is None else Path(core).resolve(strict=True)
         self._mutex = RLock()
         self._uncertain = False
         self._check_root()
@@ -75,7 +76,7 @@ class Application:
                 _regular(stream.fileno())
                 raw = stream.read(P.LIMIT + 1)
             P.need(P.sha(raw) == expected, 'CAS')
-            body = P.decode(raw)
+            body = revision.decode(raw, core=self._core)
             P.need(body['work_id'] == self._work, 'WORK_ID')
             yield raw, body
         finally:
@@ -106,13 +107,20 @@ class Application:
                     return self._authorize(request)
                 try:
                     result = guarded.apply(self._root, self._work, action, command['expected'],
-                                           command['payload'], authorize=grant)
+                                           command['payload'], authorize=grant, core=self._core)
                 except guarded.UncertainCommit:
                     self._uncertain = True
                     raise
                 if action == 'reconcile':
                     self._uncertain = False
                 return result
+            if action == 'propose_counter':
+                P.exact(command, 'action expected preview_id')
+                if self._uncertain:
+                    raise guarded.UncertainCommit('STOP; explicit reconciliation required')
+                with self._capture(command['expected']) as (raw, _):
+                    return revision.propose(raw, expected=command['expected'], work_id=self._work,
+                                            preview_id=command['preview_id'], core=self._core)
             if action == 'inspect':
                 P.exact(command, 'action expected')
                 with self._capture(command['expected']) as (raw, body):
@@ -134,6 +142,6 @@ class Application:
                 if self._uncertain:
                     raise guarded.UncertainCommit('STOP; explicit reconciliation required')
                 with self._capture(command['expected']) as (raw, _):
-                    return current.select(raw, work_id=self._work,
+                    return current.select(raw, work_id=self._work, core=self._core,
                                           **{k: v for k, v in command.items() if k != 'action'})
             raise ValueError('ACTION')
