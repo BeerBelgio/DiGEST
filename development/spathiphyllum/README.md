@@ -28,3 +28,9 @@ The existing 0.14.0 application and historical source manifests are left untouch
 See [FC04B.md](FC04B.md) for the shared replacement primitive, current-only
 selection contract and reproducible scratch-core compatibility check. The
 historical source manifests and deployed routes remain unchanged.
+
+## FC04c increment
+
+See [FC04C.md](FC04C.md) for the fixed-work in-process application interface,
+exact command surface, uncertainty handling, and synthetic regression suite.
+This adapter is not yet attached to the existing server or a real work.
