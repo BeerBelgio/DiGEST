@@ -34,3 +34,9 @@ historical source manifests and deployed routes remain unchanged.
 See [FC04C.md](FC04C.md) for the fixed-work in-process application interface,
 exact command surface, uncertainty handling, and synthetic regression suite.
 This adapter is not yet attached to the existing server or a real work.
+
+## FC04d increment
+
+See [FC04D.md](FC04D.md) for the narrow panel-only transform, original font
+bindings and synthetic structural/raster qualification. No journal successor
+or real rendering is enabled.
