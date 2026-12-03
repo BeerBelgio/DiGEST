@@ -54,3 +54,8 @@ See [FC04F.md](FC04F.md) for managed durable exact-permit consumption and
 restart admission, explicit enrollment and acknowledgment recovery. Prior
 boolean authorization is synthetic-only; real issuance and deployment remain
 blocked. FC05 is the consolidated qualification before development merge.
+
+## FC07 hosted candidate
+
+[GitHub runtime and activation gates](FC07.md) describes the three-runner
+synthetic handoff, the private-data boundary and how to retire this candidate.

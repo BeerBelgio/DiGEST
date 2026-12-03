@@ -1,0 +1,102 @@
+name: FC07 synthetic runtime
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  seed:
+    if: github.event.pull_request.draft && github.head_ref == 'fc07/synthetic-github-runtime' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      pin: ${{ steps.seed.outputs.pin }}
+      boot: ${{ steps.seed.outputs.boot }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Test checkpoint and admission boundaries
+        run: python3 -B -m unittest -v development.spathiphyllum.test_github_runtime
+      - id: seed
+        run: |
+          echo "boot=$(sha256sum /proc/sys/kernel/random/boot_id | cut -d' ' -f1)" >> "$GITHUB_OUTPUT"
+          python3 -B -m development.spathiphyllum.github_runtime seed
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc07-seed-${{ github.run_id }}-${{ github.run_attempt }}
+          path: checkpoint.json
+          if-no-files-found: error
+          retention-days: 7
+
+  advance:
+    needs: seed
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      artifact: ${{ steps.upload.outputs.artifact-id }}
+      pin: ${{ steps.advance.outputs.pin }}
+      boot: ${{ steps.advance.outputs.boot }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.seed.outputs.artifact }}
+          merge-multiple: true
+          path: handoff/seed
+      - id: advance
+        env:
+          SEED_PIN: ${{ needs.seed.outputs.pin }}
+          FIRST_BOOT: ${{ needs.seed.outputs.boot }}
+        run: |
+          boot=$(sha256sum /proc/sys/kernel/random/boot_id | cut -d' ' -f1)
+          test -n "$FIRST_BOOT" && test "$boot" != "$FIRST_BOOT" || exit 1
+          echo "boot=$boot" >> "$GITHUB_OUTPUT"
+          python3 -B -m development.spathiphyllum.github_runtime advance
+      - id: upload
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fc07-advance-${{ github.run_id }}-${{ github.run_attempt }}
+          path: checkpoint.json
+          if-no-files-found: error
+          retention-days: 7
+
+  verify:
+    needs: [seed, advance]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.seed.outputs.artifact }}
+          merge-multiple: true
+          path: handoff/seed
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.advance.outputs.artifact }}
+          merge-multiple: true
+          path: handoff/advance
+      - name: Verify memory, journal, spent permits and last-good on a third VM
+        env:
+          SEED_PIN: ${{ needs.seed.outputs.pin }}
+          ADVANCE_PIN: ${{ needs.advance.outputs.pin }}
+          FIRST_BOOT: ${{ needs.seed.outputs.boot }}
+          SECOND_BOOT: ${{ needs.advance.outputs.boot }}
+        run: |
+          boot=$(sha256sum /proc/sys/kernel/random/boot_id | cut -d' ' -f1)
+          test -n "$FIRST_BOOT" && test -n "$SECOND_BOOT" || exit 1
+          test "$boot" != "$FIRST_BOOT" && test "$boot" != "$SECOND_BOOT" || exit 1
+          python3 -B -m development.spathiphyllum.github_runtime verify
