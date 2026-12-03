@@ -6,13 +6,9 @@ import fcntl
 import os
 from pathlib import Path
 import stat
-import tempfile
 
 from . import preserved as P
-
-
-class UncertainCommit(OSError):
-    pass
+from ._posix import UncertainCommit, replace_checked, sync_directory
 
 
 @dataclass(frozen=True)
@@ -120,51 +116,26 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
         request = Request(action, str(path), work_id, expected, payload_hash, tuple(P.sha(raw) for raw in steps))
         if authorize(request) is not True:
             raise PermissionError('AUTHORITY_DENIED')
-        def sync_directory():
-            directory = os.open(root, os.O_RDONLY | os.O_DIRECTORY)
-            try:
-                os.fsync(directory)
-            finally:
-                os.close(directory)
-
         if action == 'reconcile' and steps == [old]:
             # Exact already-visible outcome: no rewrite, only explicit durability check.
             P.need(read() == old, 'CAS')
             try:
-                sync_directory()
+                sync_directory(root)
             except OSError as exc:
                 raise UncertainCommit('STOP; durability uncertain') from exc
             return P.sha(old)
         previous = old
-        # Sole replacement loop: no supported path accepts an arbitrary body.
+        # Sole supported replacement loop; policy and plan remain in this module.
         for index, raw in enumerate(steps):
-            name = None
-            replaced = False
             try:
-                stage, name = tempfile.mkstemp(prefix='.digest-stage-', dir=root)
-                with os.fdopen(stage, 'wb') as f:
-                    f.write(raw)
-                    f.flush()
-                    os.fsync(f.fileno())
-                if fault:
-                    fault('before', index)
-                staged = Path(name).read_bytes()
-                P.need(staged == raw, 'STAGED_BYTES')
-                check(staged)
-                P.need(read() == previous, 'CAS')
-                os.replace(name, path)
-                replaced = True
-                if fault:
-                    fault('after', index)
-                sync_directory()
-                P.need(read() == raw, 'POSTCHECK')
+                replace_checked(root, path, raw, previous=previous, read=read,
+                                validate=check, fault=fault, index=index)
+            except UncertainCommit:
+                raise
             except Exception as exc:
-                if replaced or index > 0:
+                if index > 0:
                     raise UncertainCommit('STOP; inspect and explicitly reconcile') from exc
                 raise
-            finally:
-                if name is not None:
-                    Path(name).unlink(missing_ok=True)
             previous = raw
         return P.sha(previous)
     finally:

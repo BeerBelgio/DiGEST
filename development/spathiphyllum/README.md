@@ -22,3 +22,9 @@ All fixtures are generated inside temporary directories; no private data, origin
 ## Integration plan
 
 The existing 0.14.0 application and historical source manifests are left untouched. This directory is a versioned, isolated staging area, not another application or archive format. Next: review all legacy writer and route call paths; move selected generic code into the canonical application source tree with regenerated build manifests; share only the appropriate persistence primitives with D/E; qualify an exact integrated checkout and macOS. Retain the old work format and originals. A counter-only successor schema, panel-only rendering, operational authority adapter, private data binding, deployment and real access are separate gates. No automatic migration or publication.
+
+## FC04b increment
+
+See [FC04B.md](FC04B.md) for the shared replacement primitive, current-only
+selection contract and reproducible scratch-core compatibility check. The
+historical source manifests and deployed routes remain unchanged.
