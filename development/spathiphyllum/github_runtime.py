@@ -122,6 +122,11 @@ def verify(root, raw, pin, seed, seed_pin):
     prior = P.decode(old[JOURNAL])['current']
     body = P.decode((root / JOURNAL).read_bytes())
     P.need(body['previous'] == prior and P.record_hash(prior) == record['parent'], 'LAST_GOOD')
+    # Seed is pinned by its producer. Check the original request bindings as
+    # well as the spent IDs when crossing the second VM boundary.
+    seed_spent = P.strict(old[authority.NAME])['body']['spent']
+    spent = authority.load(root, WORK)['spent']
+    P.need(len(seed_spent) == 4 and seed_spent.items() <= spent.items(), 'PERMIT_CONTINUITY')
     info = prior['snapshot']
     # Rollback rehearsal is a read-only selection of the pinned last-good revision.
     selected = current.select(old[JOURNAL], expected=P.sha(old[JOURNAL]), work_id=WORK,

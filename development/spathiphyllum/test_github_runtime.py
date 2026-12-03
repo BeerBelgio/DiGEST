@@ -1,4 +1,5 @@
 """FC07 tests use temporary directories and the FC06 invented work only."""
+import base64
 from pathlib import Path
 import tempfile
 import unittest
@@ -59,6 +60,18 @@ class RunnerHandoffTests(unittest.TestCase):
         self.new_vm()
         with self.assertRaisesRegex(ValueError, 'AUTHORITY_DIVERGENCE'):
             R.restore(self.root, mixed, P.sha(mixed), 2)
+
+    def test_rebound_spent_id_across_revisions(self):
+        R.advance(self.root, revision=2, parent=self.parent)
+        envelope = P.strict(R.checkpoint(self.root, 2))
+        files = envelope['files']
+        ledger = P.strict(base64.b64decode(files[authority.NAME]))['body']
+        ledger['spent'][R.permit_id(1, 'confirm')] = '0' * 64
+        files[authority.NAME] = base64.b64encode(P.seal(ledger)).decode()
+        altered = P.canon(envelope)
+        self.new_vm()
+        with self.assertRaisesRegex(ValueError, 'PERMIT_CONTINUITY'):
+            R.verify(self.root, altered, P.sha(altered), self.seed, P.sha(self.seed))
 
     def test_spent_permit_cas_and_parent(self):
         params = dict(snapshot=R.sample(), preview_id='3' * 32)
