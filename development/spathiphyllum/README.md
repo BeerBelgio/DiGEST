@@ -47,3 +47,10 @@ See [FC04E.md](FC04E.md) for the versioned coordinated counter/panel revision,
 read-only proposal, guarded admission and synthetic continuity/rollback tests.
 V1 remains readable. Operational authority, restart admission and deployment
 remain blocked.
+
+## FC04f increment
+
+See [FC04F.md](FC04F.md) for managed durable exact-permit consumption and
+restart admission, explicit enrollment and acknowledgment recovery. Prior
+boolean authorization is synthetic-only; real issuance and deployment remain
+blocked. FC05 is the consolidated qualification before development merge.

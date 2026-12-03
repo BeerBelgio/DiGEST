@@ -7,7 +7,7 @@ import os
 from pathlib import Path
 import stat
 
-from . import preserved as P, revision
+from . import preserved as P, revision, authority
 from ._posix import UncertainCommit, replace_checked, sync_directory
 
 
@@ -21,11 +21,13 @@ class Request:
     result_sha256: tuple[str, ...]
 
 
-def apply(root, work_id, action, expected, payload, *, authorize=None, fault=None, core=None):
+def apply(root, work_id, action, expected, payload, *, authorize=None, fault=None, core=None, managed=False):
     """Apply one explicit action; no generic save/body write or legacy inheritance.
 
-    authorize(Request) must return exactly True, under lock, for this exact plan.
-    It is a trusted integration seam, NOT an issuer or authentication mechanism.
+    In managed mode authorize(Request) must return an exact authority.Permit,
+    whose ID is durably spent under this lock before any journal write. In
+    unmanaged synthetic mode only, the callback must return exactly True.
+    This seam is NOT an issuer or authentication mechanism.
     fault is an optional test hook (stage, write index); never a production route.
     Returns final digest. On uncertainty stop; recovery is a separate action.
     """
@@ -34,7 +36,8 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
     P.uid(work_id)
     if expected is not None:
         P.hex_digest(expected)
-    P.need(action in ('prepare', 'prepare_counter', 'review', 'confirm', 'discard', 'reconcile', 'restore'), 'ACTION')
+    P.need(action in ('prepare', 'prepare_counter', 'review', 'confirm', 'discard', 'reconcile', 'restore', 'enroll', 'recover_ack'), 'ACTION')
+    P.need(type(managed) is bool and (managed or action not in ('enroll', 'recover_ack')), 'MANAGED_REQUIRED')
     root = Path(root)
     P.need(root.is_absolute() and root.resolve(strict=True) == root, 'WORK_PATH')
     info = root.stat()
@@ -67,9 +70,34 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
     try:
         regular(fd)
         fcntl.flock(fd, fcntl.LOCK_EX)
-        P.need(set(p.name for p in root.iterdir()) <= {path.name, lock.name}, 'WORK_INVENTORY')
+        P.need(set(p.name for p in root.iterdir()) <= ({path.name, lock.name, authority.NAME}
+               if managed else {path.name, lock.name}), 'WORK_INVENTORY')
         old = read()
         P.need((None if old is None else P.sha(old)) == expected, 'CAS')
+        if action == 'enroll':
+            P.exact(payload, '')
+            if old is not None:
+                existing = check(old)
+                P.need(existing['schema'] == P.SCHEMA and existing['current'] is not None
+                       and existing['pending'] is None and existing['intent'] is None,
+                       'ENROLL_STATE')
+            request = Request(action, str(path), work_id, expected, payload_hash,
+                              () if expected is None else (expected,))
+            authority.enroll(root, work_id, request, authorize)
+            return expected
+        ledger = authority.load(root, work_id) if managed else None
+        if managed:
+            authority.observe(ledger, expected)
+            if action == 'recover_ack':
+                P.exact(payload, 'ticket_sha256')
+                P.hex_digest(payload['ticket_sha256'])
+                if old is not None:
+                    check(old)
+                request = Request(action, str(path), work_id, expected, payload_hash,
+                                  () if expected is None else (expected,))
+                authority.recover(root, work_id, ledger, request, payload['ticket_sha256'], authorize)
+                return expected
+            P.need(ledger['pending'] is None, 'AUTHORITY_HOLD')
         if action == 'restore':
             P.need(old is None and type(payload) is bytes, 'RESTORE_TARGET')
             b = check(payload)
@@ -122,14 +150,18 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
         for raw in steps:
             check(raw)
         request = Request(action, str(path), work_id, expected, payload_hash, tuple(P.sha(raw) for raw in steps))
-        if authorize(request) is not True:
+        if managed:
+            ledger = authority.begin(root, work_id, ledger, request, authorize)
+        elif authorize(request) is not True:
             raise PermissionError('AUTHORITY_DENIED')
         if action == 'reconcile' and steps == [old]:
             # Exact already-visible outcome: no rewrite, only explicit durability check.
-            P.need(read() == old, 'CAS')
             try:
+                P.need(read() == old, 'CAS')
                 sync_directory(root)
-            except OSError as exc:
+                if managed:
+                    authority.finish(root, work_id, ledger, P.sha(old))
+            except Exception as exc:
                 raise UncertainCommit('STOP; durability uncertain') from exc
             return P.sha(old)
         previous = old
@@ -141,10 +173,15 @@ def apply(root, work_id, action, expected, payload, *, authorize=None, fault=Non
             except UncertainCommit:
                 raise
             except Exception as exc:
-                if index > 0:
+                if managed or index > 0:
                     raise UncertainCommit('STOP; inspect and explicitly reconcile') from exc
                 raise
             previous = raw
+        if managed:
+            try:
+                authority.finish(root, work_id, ledger, P.sha(previous))
+            except Exception as exc:
+                raise UncertainCommit('STOP; authority acknowledgment uncertain') from exc
         return P.sha(previous)
     finally:
         os.close(fd)

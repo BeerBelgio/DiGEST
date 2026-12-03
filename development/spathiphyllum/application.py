@@ -1,4 +1,4 @@
-"""Fixed-work application adapter for the preserved v1 development candidate.
+"""Fixed-work application adapter for the preserved v1/v2 development candidate.
 
 Trusted local composition only; no HTTP routes or production authority issuer.
 The supported API cannot select a different path, supply its own authorizer,
@@ -11,9 +11,9 @@ from pathlib import Path
 import stat
 from threading import RLock
 
-from . import current, guarded, preserved as P, revision
+from . import current, guarded, preserved as P, revision, authority
 
-_MUTATIONS = frozenset(('prepare', 'prepare_counter', 'review', 'confirm', 'discard', 'reconcile'))
+_MUTATIONS = frozenset(('prepare', 'prepare_counter', 'review', 'confirm', 'discard', 'reconcile', 'recover_ack'))
 
 
 def _regular(fd):
@@ -27,12 +27,13 @@ class Application:
     """One fixed directory identity, work ID and trusted authorization callback.
 
     Instantiate only in trusted composition, not from request parameters.
-    After an uncertain commit, the same instance requires explicit reconciliation.
-    Restart loses this in-memory latch; external durable review/authority is still
-    required before reopening a work whose acknowledgment was lost.
+    Managed mode requires explicit enrollment and a durable exact-permit ledger.
+    A pending ledger blocks delivery and mutations even after restart. An uncertain
+    instance requires explicit acknowledgment; persistent journal intent still
+    requires reconcile. Unmanaged mode remains for the old synthetic tests only.
     """
 
-    def __init__(self, root, work_id, *, authorize, core=None):
+    def __init__(self, root, work_id, *, authorize, core=None, managed=False):
         P.uid(work_id)
         if not callable(authorize):
             raise PermissionError('AUTHORITY_REQUIRED')
@@ -46,6 +47,8 @@ class Application:
         self._core = None if core is None else Path(core).resolve(strict=True)
         self._mutex = RLock()
         self._uncertain = False
+        P.need(type(managed) is bool, 'MANAGED_REQUIRED')
+        self._managed = managed
         self._check_root()
 
     def _check_root(self, *, inventory=True):
@@ -56,12 +59,14 @@ class Application:
                and stat.S_IMODE(info.st_mode) == 0o700
                and (info.st_dev, info.st_ino) == self._identity, 'WORK_DIRECTORY')
         if inventory:
-            P.need({p.name for p in root.iterdir()} <= {'dynamic-work.json', '.layout.lock'},
+            P.need({p.name for p in root.iterdir()} <= ({'dynamic-work.json', '.layout.lock', authority.NAME}
+                   if self._managed else {'dynamic-work.json', '.layout.lock'}),
                    'WORK_INVENTORY')
 
     @contextmanager
-    def _capture(self, expected):
-        P.hex_digest(expected)
+    def _capture(self, expected, *, allow_empty=False):
+        if expected is not None or not allow_empty:
+            P.hex_digest(expected)
         # Do not check inventory before acquiring the lock: a cooperating writer
         # may be staging a replacement. A read never creates a lock or journal.
         self._check_root(inventory=False)
@@ -70,15 +75,24 @@ class Application:
             _regular(fd)
             fcntl.flock(fd, fcntl.LOCK_SH)
             self._check_root()
-            journal = os.open(self._root / 'dynamic-work.json',
-                              os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
-            with os.fdopen(journal, 'rb') as stream:
-                _regular(stream.fileno())
-                raw = stream.read(P.LIMIT + 1)
-            P.need(P.sha(raw) == expected, 'CAS')
-            body = revision.decode(raw, core=self._core)
-            P.need(body['work_id'] == self._work, 'WORK_ID')
-            yield raw, body
+            try:
+                journal = os.open(self._root / 'dynamic-work.json',
+                                  os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
+            except FileNotFoundError:
+                if not allow_empty:
+                    raise
+                raw = None
+            else:
+                with os.fdopen(journal, 'rb') as stream:
+                    _regular(stream.fileno())
+                    raw = stream.read(P.LIMIT + 1)
+            P.need((None if raw is None else P.sha(raw)) == expected, 'CAS')
+            ledger = authority.load(self._root, self._work) if self._managed else None
+            if ledger is not None:
+                authority.observe(ledger, expected)
+            body = None if raw is None else revision.decode(raw, core=self._core)
+            P.need(body is None or body['work_id'] == self._work, 'WORK_ID')
+            yield raw, body, ledger
         finally:
             os.close(fd)
 
@@ -96,8 +110,9 @@ class Application:
             if action in _MUTATIONS:
                 P.exact(command, 'action expected payload')
                 P.need(type(command['payload']) is dict, 'PAYLOAD')
-                if self._uncertain and action != 'reconcile':
+                if self._uncertain and action not in ('reconcile', 'recover_ack'):
                     raise guarded.UncertainCommit('STOP; explicit reconciliation required')
+                P.need(self._managed or action != 'recover_ack', 'MANAGED_REQUIRED')
                 self._check_root(inventory=False)
                 def grant(request):
                     self._check_root()
@@ -107,23 +122,32 @@ class Application:
                     return self._authorize(request)
                 try:
                     result = guarded.apply(self._root, self._work, action, command['expected'],
-                                           command['payload'], authorize=grant, core=self._core)
+                                           command['payload'], authorize=grant, core=self._core, managed=self._managed)
                 except guarded.UncertainCommit:
                     self._uncertain = True
                     raise
-                if action == 'reconcile':
+                if action in ('reconcile', 'recover_ack'):
                     self._uncertain = False
                 return result
+            if action == 'authority_status':
+                P.exact(command, 'action expected')
+                P.need(self._managed, 'MANAGED_REQUIRED')
+                with self._capture(command['expected'], allow_empty=True) as (_, body, ledger):
+                    return dict(visible=command['expected'], acknowledged=ledger['acknowledged'],
+                                pending=ledger['pending'] is not None,
+                                ticket_sha256=P.digest(ledger), spent=len(ledger['spent']),
+                                intent=body is not None and body['intent'] is not None)
             if action == 'propose_counter':
                 P.exact(command, 'action expected preview_id')
                 if self._uncertain:
                     raise guarded.UncertainCommit('STOP; explicit reconciliation required')
-                with self._capture(command['expected']) as (raw, _):
+                with self._capture(command['expected']) as (raw, _, ledger):
+                    P.need(ledger is None or ledger['pending'] is None, 'AUTHORITY_HOLD')
                     return revision.propose(raw, expected=command['expected'], work_id=self._work,
                                             preview_id=command['preview_id'], core=self._core)
             if action == 'inspect':
                 P.exact(command, 'action expected')
-                with self._capture(command['expected']) as (raw, body):
+                with self._capture(command['expected']) as (raw, body, ledger):
                     c, q, p = body['current'], body['pending'], body['previous']
                     s = c['snapshot'] if c else None
                     return dict(work_id=self._work, archive_sha256=P.sha(raw),
@@ -135,13 +159,15 @@ class Application:
                                     represented_sha256=P.digest(s['represented'])),
                                 pending=None if q is None else dict(receipt=q['receipt'], approval=q['approval']),
                                 previous_revision=None if p is None else p['revision'],
-                                reconciliation_required=self._uncertain or body['intent'] is not None,
+                                reconciliation_required=self._uncertain or body['intent'] is not None or
+                                (ledger is not None and ledger['pending'] is not None),
                                 publication_authorized=False)
             if action == 'current':
                 P.exact(command, 'action expected revision receipt_sha256 artifact_sha256 state_sha256 represented_sha256')
                 if self._uncertain:
                     raise guarded.UncertainCommit('STOP; explicit reconciliation required')
-                with self._capture(command['expected']) as (raw, _):
+                with self._capture(command['expected']) as (raw, _, ledger):
+                    P.need(ledger is None or ledger['pending'] is None, 'AUTHORITY_HOLD')
                     return current.select(raw, work_id=self._work, core=self._core,
                                           **{k: v for k, v in command.items() if k != 'action'})
             raise ValueError('ACTION')
