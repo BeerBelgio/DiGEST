@@ -62,6 +62,15 @@ def panel(doc):
 
 
 def render_doc(doc, *, centric=True):
+    return _render_doc(doc, centric=centric, profile=E._ReviewProfile.SYNTHETIC)
+
+
+def _render_doc(doc, *, centric=True, profile):
+    if profile is E._ReviewProfile.REAL_INFORMATIONAL:
+        if not centric or doc["synthetic"] is not False or doc["policy"] != "FC08-INFORMATIONAL/1":
+            raise ValueError("Real review profile mismatch")
+    elif profile is not E._ReviewProfile.SYNTHETIC or doc["synthetic"] is not True:
+        raise ValueError("Synthetic review profile mismatch")
     pairs = layout(doc["projects"])
     if centric:
         pairs = [(row, Plant(p.pid, 805, p.y, p.age)) for row,p in pairs]
@@ -127,7 +136,8 @@ def render_doc(doc, *, centric=True):
         raise ValueError("Unexpected native panel inventory")
     texts[0].getparent().remove(texts[0])
     texts[-1].getparent().remove(texts[-1])
-    texts[-2].text = E.CENTRIC_FOOTER if centric else E.SNAPSHOT_FOOTER
+    texts[-2].text = (E.REAL_REVIEW_FOOTER if profile is E._ReviewProfile.REAL_INFORMATIONAL
+                      else E.CENTRIC_FOOTER if centric else E.SNAPSHOT_FOOTER)
     fonts = E._legacy_vectorizer().load_fonts()
     # Fit the exact full integer (no rounding/truncation) to the existing columns.
     for i,k in enumerate(LABELS):
@@ -139,8 +149,10 @@ def render_doc(doc, *, centric=True):
         node.set("font-size", str(size))
         node.set("letter-spacing", "0")
     root.set("data-lifecycle-contract", POLICY)
-    root.set("data-source-contract", "DATABRAG_SYNTHETIC_SNAPSHOT_REVIEW")
-    svg = E.export_snapshot_svg(ET.tostring(root, encoding="utf-8"), display,
+    root.set("data-source-contract", profile.value)
+    exporter = (E.export_real_review_svg if profile is E._ReviewProfile.REAL_INFORMATIONAL
+                else E.export_snapshot_svg)
+    svg = exporter(ET.tostring(root, encoding="utf-8"), display,
                                  private_ids=tuple(row["id"] for row,_ in pairs),
                                  font_loader=lambda: fonts,
                                  world=evidence["world"] if centric else None)

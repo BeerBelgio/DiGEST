@@ -15,3 +15,6 @@ runtime/resources/assets/fonts/**/*.woff2
 *.otf
 *.zip
 *.log
+
+# Owner-authorized private FC08 local review binding (never track).
+/development/spathiphyllum/_fc08_local_binding.py
