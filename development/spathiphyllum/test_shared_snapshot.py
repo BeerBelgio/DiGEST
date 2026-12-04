@@ -6,6 +6,7 @@ from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 import snapshot_provider as P
+from operational_snapshot import decode
 from . import shared_snapshot as S
 
 
@@ -13,7 +14,7 @@ class SharedSnapshot(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.raw = Path(".fc08-provider/fixtures/fc08-snapshot.json").read_bytes()
-        cls.doc = P.decode(cls.raw, S.FIXTURE_PIN)
+        cls.doc = decode(cls.raw, S.FIXTURE_PIN)
 
     def test_exact_provider_values_and_full_provenance(self):
         svg, receipt = S.prepare(self.raw, expected=S.FIXTURE_PIN)

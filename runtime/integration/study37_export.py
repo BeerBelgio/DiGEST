@@ -101,12 +101,12 @@ def _source_text(root, counts):
     return texts
 
 
-def _outlined(root, font_loader):
+def _outlined(root, font_loader, *, text_count=16):
     vectorizer = _legacy_vectorizer()
     fonts = font_loader() if font_loader else vectorizer.load_fonts()
     nodes = root.xpath(".//*[local-name()='text']")
-    if len(nodes) != 16:
-        raise ValueError("Expected exactly 16 counter text nodes before outlining")
+    if len(nodes) != text_count:
+        raise ValueError("Unexpected counter text inventory before outlining")
     for node in nodes:
         string = node.text
         if not isinstance(string, str) or not string:
@@ -191,13 +191,17 @@ def _check_attr(local, value, root, node):
     return False
 
 
-def _sanitize(root, counts, *, private_ids):
+def _sanitize(root, counts, *, private_ids, snapshot_review=False):
     if (root.get("viewBox"), root.get("width"), root.get("height")) != (
         "0 0 1200 530", "1200", "530"):
         raise ValueError("Invalid source Garden dimensions")
-    if root.get("data-lifecycle-contract") != "STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED":
+    lifecycle, source = (("FC08_STATELESS_NEUTRAL/1", "DATABRAG_SYNTHETIC_SNAPSHOT_REVIEW")
+                         if snapshot_review else
+                         ("STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED",
+                          "PRIVATE_STATUS_AND_PARTIAL_DOCUMENTED_EVIDENCE_NOT_LIVE"))
+    if root.get("data-lifecycle-contract") != lifecycle:
         raise ValueError("Unexpected Garden renderer provenance")
-    if root.get("data-source-contract") != "PRIVATE_STATUS_AND_PARTIAL_DOCUMENTED_EVIDENCE_NOT_LIVE":
+    if root.get("data-source-contract") != source:
         raise ValueError("Unknown private renderer input contract")
     if root.xpath(".//*[local-name()='text']"):
         raise ValueError("Unconverted source text not publishable")
@@ -238,11 +242,17 @@ def _sanitize(root, counts, *, private_ids):
     clean = ET.Element(TAG("svg"), nsmap={None: NS}, width="1200",
                        height="530", viewBox="0 0 1200 530", role="img",
                        attrib={"aria-labelledby": "t desc"})
-    ET.SubElement(clean, TAG("title"), id="t").text = TITLE
-    desc = ("Spathiphyllum Garden; " +
-            "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
-            ". Builds includes successful Pages deployments and documented local device builds. "
-            "Revisions and test sessions are documented verified minima.")
+    ET.SubElement(clean, TAG("title"), id="t").text = (
+        "Spathiphyllum Snapshot - synthetic review" if snapshot_review else TITLE)
+    if snapshot_review:
+        desc = ("Spathiphyllum Snapshot; synthetic review; " +
+                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
+    else:
+        desc = ("Spathiphyllum Garden; " +
+                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                ". Builds includes successful Pages deployments and documented local device builds. "
+                "Revisions and test sessions are documented verified minima.")
     ET.SubElement(clean, TAG("desc"), id="desc").text = desc
 
     def copy_element(src, dest):
@@ -291,7 +301,8 @@ def _sanitize(root, counts, *, private_ids):
             if ref and (not CLIP_REF.fullmatch(ref) or
                         CLIP_REF.fullmatch(ref)[1] not in ids):
                 raise ValueError("Broken internal SVG reference")
-    if len(clean.xpath(".//*[local-name()='path']")) < 1500:
+    minimum_paths = 100 if snapshot_review else 1500
+    if len(clean.xpath(".//*[local-name()='path']")) < minimum_paths:
         raise ValueError("Native geometry or outlines absent")
     data = ET.tostring(clean, encoding="utf-8", xml_declaration=True) + b"\n"
     if len(data) > 4_000_000 or any(x in data for x in FORBIDDEN):
@@ -315,3 +326,22 @@ def export_public_svg(private_bytes: bytes, counts: dict[str,int], *, private_id
     _source_text(root, counts)
     _outlined(root, font_loader)
     return _sanitize(root, counts, private_ids=private_ids)
+
+
+SNAPSHOT_FOOTER = "SNAPSHOT / SYNTHETIC / F = FROZEN"
+
+
+def export_snapshot_svg(private_bytes, display, *, private_ids, font_loader=None):
+    """Separate synthetic snapshot boundary; original integer gate unchanged."""
+    if not isinstance(display, dict) or tuple(display) != METRIC_LABELS:
+        raise ValueError("Snapshot panel inventory")
+    if any(type(v) is not str or not re.fullmatch(r"(?:N/A|[0-9]{1,16}(?: F)?)", v)
+           for v in display.values()):
+        raise ValueError("Snapshot panel display")
+    root = _parse(private_bytes)
+    nodes = root.xpath(".//*[local-name()='text']")
+    expected = [v for k in METRIC_LABELS for v in (k, display[k])] + [SNAPSHOT_FOOTER]
+    if [n.text for n in nodes] != expected or any(n.tag != TAG("text") or len(n) for n in nodes):
+        raise ValueError("Snapshot panel content mismatch")
+    _outlined(root, font_loader, text_count=17)
+    return _sanitize(root, display, private_ids=private_ids, snapshot_review=True)

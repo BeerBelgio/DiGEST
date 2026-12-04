@@ -9,10 +9,10 @@ import json
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from snapshot_provider import decode
+from operational_snapshot import decode
 from renderer_registry import render
 
-PROVIDER_COMMIT = "dcc5746f0e18e700efab6a215099becbe17019f9"
+PROVIDER_COMMIT = "0e0f23ad2c41fd40b579bf7bb0ac3cfe7e6a060a"
 FIXTURE_PIN = "d60828562db13cb03f5a5a3136849c13e4ee2143216e8d8826d03934fdbec355"
 LABELS = ("RELEASES", "COMMITS", "MERGES", "BUILDS", "REVISIONS",
           "TEST SESSIONS", "PROJECTS", "ACTIVITIES")
