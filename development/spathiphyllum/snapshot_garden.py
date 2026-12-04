@@ -100,7 +100,7 @@ def render_doc(doc, *, centric=True):
         # Integer translations on a 2px grid preserve canopy area and reject
         # clipping by the expanded frame. Water clipping is intentional.
         if measured["areas_px"] != initial_areas:
-            raise ValueError(f"Canopy clipping or compression: {initial_areas} -> {measured[\"areas_px\"]}")
+            raise ValueError(f"Canopy clipping or compression: {initial_areas} -> {measured['areas_px']}")
         reverse = {i:p.pid for i,(_,p) in enumerate(pairs)}
         for el in root.xpath('.//*[@data-origin]'):
             el.set("data-origin",str(reverse[int(el.get("data-origin"))]))
