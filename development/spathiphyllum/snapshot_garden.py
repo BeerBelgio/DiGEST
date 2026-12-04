@@ -95,11 +95,12 @@ def render_doc(doc, *, centric=True):
         root = C.xml(expanded)
         # Portable mask is an occupancy approximation, not raster acceptance.
         measured = C.metrics(expanded,len(pairs))
-        initial_areas = [int(templates[i]["mask"].sum()) for i in range(len(pairs))]
+        initial_areas = C.metrics(source,len(pairs))["areas_px"]
+        template_areas = [int(templates[i]["mask"].sum()) for i in range(len(pairs))]
         # Integer translations on a 2px grid preserve canopy area and reject
         # clipping by the expanded frame. Water clipping is intentional.
         if measured["areas_px"] != initial_areas:
-            raise ValueError("Canopy clipping or compression")
+            raise ValueError(f"Canopy clipping or compression: {initial_areas} -> {measured[\"areas_px\"]}")
         reverse = {i:p.pid for i,(_,p) in enumerate(pairs)}
         for el in root.xpath('.//*[@data-origin]'):
             el.set("data-origin",str(reverse[int(el.get("data-origin"))]))
@@ -107,6 +108,7 @@ def render_doc(doc, *, centric=True):
         evidence = {"world":list(world),"scale":1,"policy":C.POLICY,
                     "genesis":"single centre; sorted stable IDs, not chronology",
                     "placement":log,"canopy_areas_before":initial_areas,
+                    "unclipped_template_canopy_areas":template_areas,
                     "geometry_translation_only":True,"occupancy":measured}
     for row,p in pairs:
         flowers = root.xpath('.//*[local-name()="g" and @data-origin=$pid and @data-flower]', pid=str(p.pid))
