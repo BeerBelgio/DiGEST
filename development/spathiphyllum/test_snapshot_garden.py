@@ -15,9 +15,11 @@ class Garden(unittest.TestCase):
     def setUpClass(cls):
         cls.raw = Path(".fc08-provider/fixtures/fc08-snapshot.json").read_bytes()
         cls.multi = generate()
+        cls.nine = generate(9)
         cls.ten = generate(10)
         cls.first = G.prepare(cls.raw,expected=FIXTURE_PIN,source_commit=PROVIDER_COMMIT)
         cls.second = G.prepare(cls.multi,expected=sha(cls.multi),source_commit=PROVIDER_COMMIT)
+        cls.ninth = G.prepare(cls.nine,expected=sha(cls.nine),source_commit=PROVIDER_COMMIT)
         cls.tenth = G.prepare(cls.ten,expected=sha(cls.ten),source_commit=PROVIDER_COMMIT)
 
     def verify(self,candidate,n):
@@ -42,6 +44,7 @@ class Garden(unittest.TestCase):
         self.assertIn("BUILDS: "+str(doc["metrics"]["BUILDS"]["value"])+" F",desc)
         self.assertEqual(len(root.xpath('.//*[local-name()="filter"]')),
                          sum(p["collaboration"] is True for p in doc["projects"]))
+        self.assertEqual(root.find("{http://www.w3.org/2000/svg}title").text,"Spatophillium Snapshot - synthetic review")
         self.assertFalse(r["publication_authorized"])
         self.assertEqual(r["credit_delta"],0)
         return r
@@ -92,12 +95,45 @@ class Garden(unittest.TestCase):
             self.assertEqual(f.call_count,1)
         self.assertEqual(old.pin,pin)
 
+    def test_centric_expansion_no_compression_and_peripheral(self):
+        for c,n in ((self.first,2),(self.ninth,9),(self.tenth,10)):
+            r=self.verify(c,n); l=r["layout"]
+            self.assertEqual(l["scale"],1)
+            self.assertTrue(l["geometry_translation_only"])
+            self.assertEqual(l["canopy_areas_before"],l["occupancy"]["areas_px"])
+            self.assertEqual(l["placement"][0]["side"],"core")
+            previous=[l["placement"][0]["anchor"][0]]
+            for row in l["placement"][1:]:
+                x=row["anchor"][0]
+                self.assertTrue(x<min(previous) if row["side"]=="left" else x>max(previous))
+                previous.append(x)
+            root=ET.fromstring(c.svg)
+            G.E._r6_dimensions(root,l["world"])
+            self.assertEqual(len(root.xpath('.//*[local-name()="clipPath"]')),len(set(root.xpath('.//*[local-name()="clipPath"]/@id'))))
+            self.assertEqual(r["display"]["TEST SESSIONS"],"N/A")
+        a=json.loads(self.ninth.receipt)["layout"]["world"]
+        b=json.loads(self.tenth.receipt)["layout"]["world"]
+        self.assertGreater(a[2]-a[0],1200)
+        self.assertGreaterEqual(b[2]-b[0],a[2]-a[0])
+
+    def test_fixed_comparison_and_legacy_snapshot_bytes(self):
+        # Exact previous accepted fixed candidate output, same provider bytes.
+        for c,pin in ((self.first,"9a6c8558afc5e39a3c7081733e3014d8be747ca2cb00cc4af7a61cc3f4d9a154"),
+                      (self.tenth,"f138af7bd596294c7d7384c15ff8fe90dcf7b9fbc866983c90e82ba14af59368")):
+            svg,_,_,_=G.render_doc(decode(c.snapshot,sha(c.snapshot)),centric=False)
+            self.assertEqual(sha(svg),pin)
+            self.assertNotEqual(svg,c.svg)
+        with self.assertRaises(ValueError):
+            G.E._r6_dimensions(ET.fromstring(self.first.svg),[0,0,1201,530])
+
     def test_review_outputs(self):
         # Output paths are fresh isolated CI directory, never historic work.
         out=Path("fc08-garden-review")
         out.mkdir(exist_ok=False)
-        for name,c in (("canonical-n2",self.first),("multi-n2",self.second),("multi-n10",self.tenth)):
+        for name,c in (("canonical-n2",self.first),("multi-n2",self.second),("multi-n9",self.ninth),("multi-n10",self.tenth)):
             G.write_review(c,out/name)
+            svg,_,_,_=G.render_doc(decode(c.snapshot,sha(c.snapshot)),centric=False)
+            (out/name/"fixed-comparison.svg").write_bytes(svg)
 
 if __name__=="__main__":
     unittest.main()

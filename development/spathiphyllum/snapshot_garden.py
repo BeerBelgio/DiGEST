@@ -21,6 +21,7 @@ from integration import study37_export as E
 from lxml import etree as ET
 
 from .shared_snapshot import PROVIDER_COMMIT, FIXTURE_PIN, LABELS, sha
+from . import centric_geometry as C
 
 POLICY = "FC08_STATELESS_NEUTRAL/1"
 MAX_NUCLEI = 12  # bounded review capacity, not a catalog rule
@@ -60,8 +61,10 @@ def panel(doc):
             for k in LABELS}
 
 
-def render_doc(doc):
+def render_doc(doc, *, centric=True):
     pairs = layout(doc["projects"])
+    if centric:
+        pairs = [(row, Plant(p.pid, 805, p.y, p.age)) for row,p in pairs]
     display = panel(doc)
     counts = {k: doc["metrics"][k]["value"] for k in LABELS}
     style = Style.from_dict(json.loads((RUNTIME/"input/styles/study-35.json").read_text()))
@@ -72,6 +75,39 @@ def render_doc(doc):
     seeds = {p.pid for _,p in pairs}
     if {r["pid"] for r in scene["records"]["leaves"]} != seeds or {r["pid"] for r in scene["records"]["flowers"]} != seeds:
         raise ValueError("Botanical origin inventory")
+    # R4 Portable accepts no blur effects. Plan the unvariegated native
+    # geometry first; the qualified spathe wash is applied after translation.
+    evidence = None
+    positions = {p.pid:(p.x,p.y) for _,p in pairs}
+    if centric:
+        slots = {p.pid:i for i,(_,p) in enumerate(pairs)}
+        # Local planner ordinals only; geometric IDs and seeds stay unchanged.
+        for el in root.xpath('.//*[@data-origin]'):
+            el.set("data-origin", str(slots[int(el.get("data-origin"))]))
+        source = C.serial(root)
+        anchors = {i:(p.x,p.y) for i,(_,p) in enumerate(pairs)}
+        templates = C.templates(root,anchors)
+        dxs,pos,log = C.plan(templates)
+        world = C.extents(templates,len(pairs),log)
+        C.validate_bounds(templates,dxs,len(pairs),world)
+        expanded = C.compose(source,len(pairs),dxs,world)
+        C.check_geometry(source,expanded,len(pairs),dxs)
+        root = C.xml(expanded)
+        # Portable mask is an occupancy approximation, not raster acceptance.
+        measured = C.metrics(expanded,len(pairs))
+        initial_areas = [int(templates[i]["mask"].sum()) for i in range(len(pairs))]
+        # Integer translations on a 2px grid preserve canopy area and reject
+        # clipping by the expanded frame. Water clipping is intentional.
+        if measured["areas_px"] != initial_areas:
+            raise ValueError("Canopy clipping or compression")
+        reverse = {i:p.pid for i,(_,p) in enumerate(pairs)}
+        for el in root.xpath('.//*[@data-origin]'):
+            el.set("data-origin",str(reverse[int(el.get("data-origin"))]))
+        positions = {reverse[i]:pos[i] for i in pos}
+        evidence = {"world":list(world),"scale":1,"policy":C.POLICY,
+                    "genesis":"single centre; sorted stable IDs, not chronology",
+                    "placement":log,"canopy_areas_before":initial_areas,
+                    "geometry_translation_only":True,"occupancy":measured}
     for row,p in pairs:
         flowers = root.xpath('.//*[local-name()="g" and @data-origin=$pid and @data-flower]', pid=str(p.pid))
         if len(flowers) != 1:
@@ -89,7 +125,7 @@ def render_doc(doc):
         raise ValueError("Unexpected native panel inventory")
     texts[0].getparent().remove(texts[0])
     texts[-1].getparent().remove(texts[-1])
-    texts[-2].text = E.SNAPSHOT_FOOTER
+    texts[-2].text = E.CENTRIC_FOOTER if centric else E.SNAPSHOT_FOOTER
     fonts = E._legacy_vectorizer().load_fonts()
     # Fit the exact full integer (no rounding/truncation) to the existing columns.
     for i,k in enumerate(LABELS):
@@ -104,13 +140,14 @@ def render_doc(doc):
     root.set("data-source-contract", "DATABRAG_SYNTHETIC_SNAPSHOT_REVIEW")
     svg = E.export_snapshot_svg(ET.tostring(root, encoding="utf-8"), display,
                                  private_ids=tuple(row["id"] for row,_ in pairs),
-                                 font_loader=lambda: fonts)
-    mapping = [{"id":row["id"], "seed":p.pid, "position":[p.x,p.y],
+                                 font_loader=lambda: fonts,
+                                 world=evidence["world"] if centric else None)
+    mapping = [{"id":row["id"], "seed":p.pid, "position":list(positions[p.pid]),
                 "project_state":row["state"], "collaboration":row["collaboration"],
                 "variegation":row["collaboration"] is True,
                 "observed":None, "cycles":None, "maturity":None}
                for row,p in pairs]
-    return svg, mapping, display
+    return svg, mapping, display, evidence
 
 
 @dataclass(frozen=True)
@@ -146,9 +183,9 @@ def prepare(raw, *, expected, source_commit, last_good=None, previous_pin=None):
             return last_good
         if instant(doc["cutoff"]) <= instant(old["cutoff"]):
             raise ValueError("Conflicting or obsolete snapshot")
-    svg, mapping, display = render_doc(doc)
+    svg, mapping, display, evidence = render_doc(doc)
     receipt = {"schema":"digest-fc08-garden-review/1","scope":"SYNTHETIC_NOT_LIVE",
-               "artwork":"spathiphyllum-snapshot-a","mode":"A_STATELESS",
+               "artwork":"spatophillium-snapshot-a","layout":evidence,"mode":"A_STATELESS",
                "mapping_policy":POLICY,"shape_default":"neutral geometry; not observed age",
                "provider_validator_commit":PROVIDER_COMMIT,"source_commit":source_commit,
                "snapshot_sha256":expected,"svg_sha256":sha(svg),"cutoff":doc["cutoff"],
@@ -161,9 +198,10 @@ def prepare(raw, *, expected, source_commit, last_good=None, previous_pin=None):
 
 def write_review(candidate, out):
     out.mkdir(exist_ok=False)
-    (out/"spathiphyllum.svg").write_bytes(candidate.svg)
+    (out/"spatophillium.svg").write_bytes(candidate.svg)
     (out/"receipt.json").write_bytes(candidate.receipt)
     r = json.loads(candidate.receipt)
     print(json.dumps({"snapshot_sha256":r["snapshot_sha256"],"svg_sha256":r["svg_sha256"],
                       "nuclei":len(r["mapping"]),"candidate_pin":candidate.pin,
+                      "world":r["layout"]["world"],
                       "publication_authorized":False},sort_keys=True))

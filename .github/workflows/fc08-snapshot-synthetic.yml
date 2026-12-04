@@ -12,7 +12,7 @@ jobs:
   garden:
     if: github.event.pull_request.draft && github.head_ref == 'fc08/snapshot-renderer-synthetic' && github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -65,15 +65,19 @@ jobs:
       - name: Qualify updated consumer and stateless garden delta
         run: |
           PYTHONPATH="$PWD/.fc08-provider:$PWD" "$RUNNER_TEMP/fc08-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_shared_snapshot development.spathiphyllum.test_snapshot_garden
+      - name: Focused previous renderer and exporter regressions
+        run: |
+          PYTHONPATH="$PWD/.fc08-provider:$PWD/runtime:$PWD" "$RUNNER_TEMP/fc08-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_snapshot_render runtime.test_runtime.Runtime.test_real_mixed_signal runtime.test_runtime.Runtime.test_young_mixed_does_not_draw runtime.test_runtime.Runtime.test_svg_attacks runtime.test_runtime.Runtime.test_font_tamper
       - name: Raster review only and output verification
         run: |
           "$RUNNER_TEMP/fc08-venv/bin/python" - <<'PY'
           import cairosvg,hashlib,json,pathlib
           for p in sorted(pathlib.Path('fc08-garden-review').iterdir()):
-              svg=(p/'spathiphyllum.svg').read_bytes()
+              svg=(p/'spatophillium.svg').read_bytes()
               r=json.loads((p/'receipt.json').read_bytes())
               assert hashlib.sha256(svg).hexdigest()==r['svg_sha256']
               cairosvg.svg2png(bytestring=svg,write_to=str(p/'preview.png'))
+              cairosvg.svg2png(bytestring=(p/'fixed-comparison.svg').read_bytes(),write_to=str(p/'fixed-comparison.png'))
           PY
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         with:
