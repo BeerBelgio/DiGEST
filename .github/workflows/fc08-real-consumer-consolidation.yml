@@ -45,7 +45,9 @@ jobs:
           test "$(git hash-object runtime/integration/study37_export.py)" = 2162b91cf131260f80662087ab970c4f01d7d6bc
           test "$(git hash-object development/spathiphyllum/centric_geometry.py)" = 5ed96fd2962e24c94637a09f24be061e5b78555a
           test "$(git hash-object development/spathiphyllum/portable_geometry.py)" = f0f0414113b5122918d4431ba9252106c9c49245
-          git diff --exit-code 851e72032929f813c30219a4ed476684236e4fd4 -- runtime/engine runtime/input runtime/resources requirements.txt
+          git -C .fc08-base ls-tree -r HEAD -- runtime/engine runtime/input runtime/resources requirements.txt > "$RUNNER_TEMP/fc08-base-inventory"
+          git ls-tree -r HEAD -- runtime/engine runtime/input runtime/resources requirements.txt > "$RUNNER_TEMP/fc08-head-inventory"
+          cmp "$RUNNER_TEMP/fc08-base-inventory" "$RUNNER_TEMP/fc08-head-inventory"
       - name: Pinned runtime dependencies
         run: |
           python3 -m venv "$RUNNER_TEMP/fc08-venv"
