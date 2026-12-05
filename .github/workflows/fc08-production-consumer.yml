@@ -89,6 +89,17 @@ jobs:
           cmp "$RUNNER_TEMP/fc08-before" "$RUNNER_TEMP/fc08-after"
           echo "SYNTHETIC_BEFORE_AFTER_BYTE_PINS_EQUAL"
           PYTHONPATH="$PROVIDER:$PWD/runtime:$PWD" "$PY" -B -m unittest -v runtime.test_runtime.Runtime.test_svg_attacks runtime.test_runtime.Runtime.test_real_mixed_signal
+      - name: Exact offline review before-after
+        run: |
+          set -eu
+          PY="$RUNNER_TEMP/fc08-venv/bin/python"
+          export PROVIDER="$PWD/.fc08-real-provider"
+          SCRIPT='from development.spathiphyllum.test_real_admission import Admission as A; A.setUpClass(); print(A.R.sha(A.candidate.svg),A.R.sha(A.candidate.receipt),A.candidate.pin); A.doClassCleanups()'
+          (cd .fc08-base; PYTHONPATH="$PROVIDER:$PWD:$PWD/runtime" "$PY" -B -c "$SCRIPT") > "$RUNNER_TEMP/fc08-review-before"
+          PYTHONPATH="$PROVIDER:$PWD:$PWD/runtime" "$PY" -B -c "$SCRIPT" > "$RUNNER_TEMP/fc08-review-after"
+          cmp "$RUNNER_TEMP/fc08-review-before" "$RUNNER_TEMP/fc08-review-after"
+          test ! -e development/spathiphyllum/_fc08_local_binding.py
+          echo "OFFLINE_REVIEW_BEFORE_AFTER_BYTE_PINS_EQUAL"
       - name: Fictional production reader and profile delta
         run: |
           PYTHONPATH="$PWD/.fc08-real-provider:$PWD:$PWD/runtime" "$RUNNER_TEMP/fc08-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_production_consumer

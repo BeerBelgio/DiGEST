@@ -46,6 +46,9 @@ class Production(unittest.TestCase):
         cls.remote=cls.root/"remote"
         cls.remote.mkdir()
         local_git(cls.remote,"init","--bare","--template=")
+        cls.digest_root=Path(__file__).resolve().parents[2]
+        cls.digest_commit=local_git(cls.digest_root,"rev-parse","HEAD").decode().strip()
+        cls.digest_tree=local_git(cls.digest_root,"rev-parse","HEAD^{tree}").decode().strip()
         cls.a=cls.make_commit(cls.raw)
         cls.a["review_svg_sha256"]=I.sha(cls.review)
         cls.binding=Path(__file__).with_name("_fc08_local_binding.py")
@@ -65,7 +68,8 @@ class Production(unittest.TestCase):
         local_git(cls.remote,"update-ref",P.REF,oid)
         return {"operation":P.PROFILE,"repository":P.REPOSITORY,"ref":P.REF,"path":P.PATH,
                 "commit":oid,"tree":tree,"snapshot_sha256":I.sha(raw),"snapshot_bytes":len(raw),
-                "validator_commit":I.DATABRAG_COMMIT,"previous_pin":None,"review_svg_sha256":I.sha(cls.review)}
+                "validator_commit":I.DATABRAG_COMMIT,"previous_pin":None,"review_svg_sha256":I.sha(cls.review),
+                "digest_commit":cls.digest_commit,"digest_tree":cls.digest_tree}
 
     @classmethod
     def run_local(cls,a,last_good=None):
@@ -99,6 +103,10 @@ class Production(unittest.TestCase):
         for k in ("metrics","projects","sources","cutoff","policy"):
             self.assertEqual(r[k],self.doc[k])
         self.assertFalse(r["publication_authorized"])
+        self.assertEqual(r["digest_commit"],self.digest_commit)
+        self.assertEqual(r["digest_tree"],self.digest_tree)
+        self.assertEqual(r["font_manifest_sha256"],I.sha(
+            (self.digest_root/"runtime/resources/assets/fonts/m-plus-rounded-1c/manifest.json").read_bytes()))
         self.assertNotEqual(self.candidate.svg,self.review)
         self.assertEqual(G.E._parse(self.candidate.svg)[0].text,
                          "Spatophillium Snapshot - real informational snapshot")
@@ -114,7 +122,8 @@ class Production(unittest.TestCase):
                 P.prepare(raw,"0"*64)
             for k,v in (("repository","elsewhere"),("ref","refs/heads/main"),
                         ("path","other.json"),("validator_commit","a"*40),
-                        ("commit",None),("tree","0"*40),("review_svg_sha256",None)):
+                        ("commit",None),("tree","0"*40),("review_svg_sha256",None),
+                        ("digest_commit","a"*40),("digest_tree","a"*40)):
                 a=dict(self.a,**{k:v});raw=I.canon(a)
                 with self.assertRaises((ValueError,Blocked)):
                     P.prepare(raw,I.sha(raw))
@@ -157,7 +166,6 @@ class Production(unittest.TestCase):
         # Change only cutoffs / known count in test fixture. Provider must
         # validate the variant; never use an invalid doc to prove stale.
         doc=copy.deepcopy(self.doc)
-        stamp="2026-11-24T11:00:00Z"
         # Fixture baseline cutoffs constrain top cutoff: use a future prior
         # variant produced by the same provider shape and keep baseline.
         for s in doc["sources"]:
@@ -181,6 +189,38 @@ class Production(unittest.TestCase):
         with patch.object(G,"_render_doc",side_effect=ValueError("injected")):
             with self.assertRaisesRegex(ValueError,"injected"):
                 self.run_local(self.a)
+        self.assertEqual(c.pin,self.candidate.pin)
+
+    def test_valid_conflict_and_successor(self):
+        c=self.candidate
+        # A distinct fictional provider admission, same source cutoff.
+        b=PTEST.BindingTest(); b.setUp()
+        b.bind["projects"]=copy.deepcopy(self.doc["projects"])
+        b.bind["projects"][0]["state"]="COMPLETED"
+        b.bind["values"]["PROJECTS"]=2
+        raw=encode(b.bind)
+        changed=admission(raw,I.sha(raw),b.f,b.c)
+        doc=I.validate_informational(changed,I.sha(changed))
+        self.assertNotEqual(I.operational._semantic(doc),I.operational._semantic(self.doc))
+        a=self.make_commit(changed)
+        a.update(previous_pin=c.pin,review_svg_sha256=None)
+        with patch.object(G,"_render_doc",side_effect=AssertionError("unexpected render")):
+            with self.assertRaisesRegex(ValueError,"Conflicting"):
+                self.run_local(a,c)
+        # Later valid fictional input with changed semantics. No new events
+        # are inferred by the consumer; project state stays documentary.
+        doc=copy.deepcopy(doc)
+        for s in doc["sources"]:
+            s["cutoff"]="2026-12-01T12:00:00Z"
+        doc["cutoff"]="2026-12-01T12:00:00Z"
+        raw=encode(doc)
+        I.validate_informational(raw,I.sha(raw))
+        a=self.make_commit(raw);a.update(previous_pin=c.pin,review_svg_sha256=None)
+        status,next_candidate=self.run_local(a,c)
+        self.assertEqual(status,"CANDIDATE")
+        self.assertNotEqual(next_candidate.pin,c.pin)
+        self.assertEqual(json.loads(next_candidate.receipt)["previous_pin"],c.pin)
+        self.assertEqual(json.loads(next_candidate.receipt)["projects"],doc["projects"])
         self.assertEqual(c.pin,self.candidate.pin)
 
     def test_comparator_rejects_nonfooter_change(self):

@@ -30,10 +30,10 @@ def decision(raw, trusted_pin):
     I.require(type(a) is dict and set(a) == {
         "operation", "repository", "ref", "path", "commit", "tree",
         "snapshot_sha256", "snapshot_bytes", "validator_commit",
-        "previous_pin", "review_svg_sha256"}, "Authority inventory")
+        "previous_pin", "review_svg_sha256", "digest_commit", "digest_tree"}, "Authority inventory")
     I.require((a["operation"],a["repository"],a["ref"],a["path"],a["validator_commit"]) ==
               (PROFILE,REPOSITORY,REF,PATH,I.DATABRAG_COMMIT), "Authority scope")
-    for k,n in (("commit",40),("tree",40),("snapshot_sha256",64),
+    for k,n in (("commit",40),("tree",40),("digest_commit",40),("digest_tree",40),("snapshot_sha256",64),
                 ("previous_pin",64),("review_svg_sha256",64)):
         v = a[k]
         if k in ("previous_pin","review_svg_sha256") and v is None:
@@ -60,14 +60,12 @@ def _git(work, *args):
     return p.stdout
 
 
-def _provider_tree():
-    # Trusted checkout must be exact; verify every tracked blob, not only
-    # the three entrypoint modules. No network or import override.
-    root = Path(I.provider.__file__).resolve().parent
-    I.require(_git(root,"rev-parse","HEAD").decode().strip() == I.DATABRAG_COMMIT,
-              "Provider checkout commit")
-    I.require(_git(root,"rev-parse","HEAD^{tree}").decode().strip() == PROVIDER_TREE,
-              "Provider checkout tree")
+def _checkout_tree(root, commit, tree, label):
+    # Trusted fresh checkout; verify every tracked blob, not just HEAD.
+    I.require(_git(root,"rev-parse","HEAD").decode().strip() == commit,
+              label + " checkout commit")
+    I.require(_git(root,"rev-parse","HEAD^{tree}").decode().strip() == tree,
+              label + " checkout tree")
     rows = _git(root,"ls-tree","-r","-z","HEAD").split(b"\0")
     for row in rows:
         if not row:
@@ -77,8 +75,20 @@ def _provider_tree():
         p = root/name
         I.require(mode in ("100644","100755") and kind == "blob" and
                   p.is_file() and not p.is_symlink() and p.resolve().is_relative_to(root) and
-                  I.git_blob(p.read_bytes()) == oid, "Provider checkout blob")
+                  I.git_blob(p.read_bytes()) == oid, label + " checkout blob")
+
+
+def _provider_tree():
+    _checkout_tree(Path(I.provider.__file__).resolve().parent,
+                   I.DATABRAG_COMMIT, PROVIDER_TREE, "Provider")
     I._bind_provider()
+
+
+def _digest_tree(a):
+    root = Path(__file__).resolve().parents[2]
+    _checkout_tree(root, a["digest_commit"], a["digest_tree"], "DiGEST")
+    font_manifest = root/"runtime/resources/assets/fonts/m-plus-rounded-1c/manifest.json"
+    return I.sha(font_manifest.read_bytes())
 
 
 def _read_at(work, a):
@@ -148,6 +158,7 @@ def _previous(a, last_good, doc):
 def prepare(authority_raw, trusted_authority_pin, *, last_good=None):
     a=decision(authority_raw,trusted_authority_pin)
     _provider_tree()
+    font_manifest_pin=_digest_tree(a)
     raw=_read(a)
     doc=I.validate_informational(raw,a["snapshot_sha256"])
     if _previous(a,last_good,doc):
@@ -164,7 +175,9 @@ def prepare(authority_raw, trusted_authority_pin, *, last_good=None):
        "mapping_policy":G.POLICY,"shape_default":"neutral geometry; not observed age",
        "provider_validator_commit":I.DATABRAG_COMMIT,"provider_validator_tree":PROVIDER_TREE,
        "provider_validator_blobs":I.BLOBS,"validator":"fc08_github_writer._informational",
-       "authority_sha256":trusted_authority_pin,"repository":REPOSITORY,"ref":REF,"path":PATH,
+       "authority_sha256":trusted_authority_pin,"digest_commit":a["digest_commit"],
+       "digest_tree":a["digest_tree"],"font_manifest_sha256":font_manifest_pin,
+       "repository":REPOSITORY,"ref":REF,"path":PATH,
        "snapshot_output_commit":a["commit"],"snapshot_output_tree":a["tree"],
        "snapshot_sha256":I.sha(raw),"snapshot_bytes":len(raw),
        "semantic_sha256":I.operational._semantic(doc),"snapshot_schema":doc["schema"],
