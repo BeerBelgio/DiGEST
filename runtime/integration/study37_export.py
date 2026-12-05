@@ -11,6 +11,7 @@ from __future__ import annotations
 
 from copy import deepcopy
 from enum import Enum
+import hashlib
 import importlib.util
 import math
 import re
@@ -205,14 +206,16 @@ def _r6_dimensions(root,world):
 class _ReviewProfile(Enum):
     SYNTHETIC = "DATABRAG_SYNTHETIC_SNAPSHOT_REVIEW"
     REAL_INFORMATIONAL = "DATABRAG_REAL_INFORMATIONAL_REVIEW"
+    PRODUCTION = "REAL_INFORMATIONAL_PRODUCTION_CANDIDATE"
 
 
 def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None,
               profile=_ReviewProfile.SYNTHETIC):
     real_review = profile is _ReviewProfile.REAL_INFORMATIONAL
-    if profile is not _ReviewProfile.SYNTHETIC and not real_review:
+    production = profile is _ReviewProfile.PRODUCTION
+    if profile is not _ReviewProfile.SYNTHETIC and not (real_review or production):
         raise ValueError("Unknown internal review profile")
-    if real_review and (not snapshot_review or world is None):
+    if (real_review or production) and (not snapshot_review or world is None):
         raise ValueError("Real review requires Centric snapshot dimensions")
     if world is not None:
         if not snapshot_review:
@@ -269,9 +272,14 @@ def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None,
                        height=root.get("height"), viewBox=root.get("viewBox"), role="img",
                        attrib={"aria-labelledby": "t desc"})
     ET.SubElement(clean, TAG("title"), id="t").text = (
+        "Spatophillium Snapshot - real informational snapshot" if production else
         "Spatophillium Snapshot - real informational review - non-live" if real_review else
         ("Spatophillium Snapshot - synthetic review" if world is not None else "Spathiphyllum Snapshot - synthetic review") if snapshot_review else TITLE)
-    if real_review:
+    if production:
+        desc = ("Spatophillium Snapshot; real informational snapshot; " +
+                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
+    elif real_review:
         desc = ("Spatophillium Snapshot; real informational review; non-live; " +
                 "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
                 ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
@@ -393,3 +401,63 @@ def _export_snapshot_svg(private_bytes, display, *, private_ids, font_loader, wo
         raise ValueError("Snapshot panel content mismatch")
     _outlined(root, font_loader, text_count=17)
     return _sanitize(root, display, private_ids=private_ids, snapshot_review=True, world=world, profile=profile)
+
+
+def _index_path(node):
+    out = []
+    while node.getparent() is not None:
+        parent = node.getparent()
+        out.append(parent.index(node))
+        node = parent
+    return list(reversed(out))
+
+
+def _at(root, path):
+    for i in path:
+        root = root[i]
+    return root
+
+
+def _equivalence(review, production, footer_path):
+    """Compare entire sanitized trees, normalizing exactly three bound nodes."""
+    a, b = _parse(review), _parse(production)
+    if (a[0].tag != TAG("title") or b[0].tag != TAG("title") or
+            a[1].tag != TAG("desc") or b[1].tag != TAG("desc")):
+        raise ValueError("Metadata position mismatch")
+    x, y = _at(a, footer_path), _at(b, footer_path)
+    if (footer_path[0] < 2 or x.tag != TAG("g") or y.tag != TAG("g") or
+            x.attrib != y.attrib or not len(x) or not len(y) or
+            any(z.tag != TAG("path") for z in list(x)+list(y)) or
+            ET.tostring(x, method="c14n") == ET.tostring(y, method="c14n")):
+        raise ValueError("Unexpected outlined footer delta")
+    # Only the two metadata texts may differ; all their attributes/tails remain.
+    b[0].text = a[0].text
+    b[1].text = a[1].text
+    y.getparent().replace(y, deepcopy(x))
+    aa, bb = ET.tostring(a, method="c14n"), ET.tostring(b, method="c14n")
+    if aa != bb:
+        raise ValueError("Unauthorized structural difference")
+    return {"review_svg_sha256": hashlib.sha256(review).hexdigest(),
+            "production_svg_sha256": hashlib.sha256(production).hexdigest(),
+            "normalized_sha256": hashlib.sha256(aa).hexdigest(),
+            "footer_path": footer_path, "allowed": ["title", "description", "outlined_footer"]}
+
+
+def export_production_pair(private_bytes, display, *, private_ids, font_loader=None, world):
+    """Use one native scene; both outlines pass the same strict exporter."""
+    root = _parse(private_bytes)
+    nodes = root.xpath(".//*[local-name()='text']")
+    if len(nodes) != 17 or nodes[-1].text != CENTRIC_FOOTER:
+        raise ValueError("Production footer inventory")
+    # _outlined replaces one text by one group in place; _sanitize prepends
+    # precisely title and desc and otherwise preserves child order.
+    path = _index_path(nodes[-1])
+    path[0] += 2
+    production = _export_snapshot_svg(private_bytes, display, private_ids=private_ids,
+                                      font_loader=font_loader, world=world,
+                                      profile=_ReviewProfile.PRODUCTION)
+    root.set("data-source-contract", _ReviewProfile.REAL_INFORMATIONAL.value)
+    nodes[-1].text = REAL_REVIEW_FOOTER
+    review = export_real_review_svg(ET.tostring(root, encoding="utf-8"), display,
+                                    private_ids=private_ids, font_loader=font_loader, world=world)
+    return production, _equivalence(review, production, path)

@@ -1,0 +1,100 @@
+name: FC08 production consumer qualification
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+concurrency:
+  group: fc08-production-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  qualify:
+    if: github.event.pull_request.draft && github.head_ref == 'fc08/production-consumer' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 1bb5f19b547fb85bd0a84ca2edc6f4026eb208a4
+          path: .fc08-base
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 507a708ea9794ae1be118500c9c772ddd9e7f789
+          path: .fc08-real-provider
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 0e0f23ad2c41fd40b579bf7bb0ac3cfe7e6a060a
+          path: .fc08-synthetic-provider
+          persist-credentials: false
+      - name: Verify pinned trees and unchanged qualified geometry
+        run: |
+          set -eu
+          test "$(git -C .fc08-base rev-parse HEAD)" = 1bb5f19b547fb85bd0a84ca2edc6f4026eb208a4
+          test "$(git -C .fc08-real-provider rev-parse HEAD)" = 507a708ea9794ae1be118500c9c772ddd9e7f789
+          test "$(git -C .fc08-synthetic-provider rev-parse HEAD)" = 0e0f23ad2c41fd40b579bf7bb0ac3cfe7e6a060a
+          test "$(git hash-object development/spathiphyllum/centric_geometry.py)" = 5ed96fd2962e24c94637a09f24be061e5b78555a
+          test "$(git hash-object development/spathiphyllum/portable_geometry.py)" = f0f0414113b5122918d4431ba9252106c9c49245
+          git -C .fc08-base ls-tree -r HEAD -- runtime/engine runtime/input runtime/resources requirements.txt > "$RUNNER_TEMP/fc08-base-inventory"
+          git ls-tree -r HEAD -- runtime/engine runtime/input runtime/resources requirements.txt > "$RUNNER_TEMP/fc08-head-inventory"
+          cmp "$RUNNER_TEMP/fc08-base-inventory" "$RUNNER_TEMP/fc08-head-inventory"
+      - name: Pinned runtime dependencies
+        run: |
+          python3 -m venv "$RUNNER_TEMP/fc08-venv"
+          "$RUNNER_TEMP/fc08-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Verify exact original public fonts
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          root = pathlib.Path('runtime/resources/assets/fonts/m-plus-rounded-1c')
+          m = json.loads((root / 'manifest.json').read_bytes())
+          assert m['source_repository'] == 'BeerBelgio/beerbelgio.github.io'
+          assert m['source_commit'] == 'a2a6a2d7c5c3f94375ee62a907effc1a64e171bd'
+          assert m['source_path'] == 'assets/fonts/m-plus-rounded-1c'
+          base = 'https://raw.githubusercontent.com/BeerBelgio/beerbelgio.github.io/a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/assets/fonts/m-plus-rounded-1c/'
+          names = {'m-plus-rounded-1c-latin-'+str(w)+'-normal.woff2' for w in (100,300,400,500,700,800,900)}
+          assert set(m['files']) == names | {'OFL.txt'}
+          for name, info in m['files'].items():
+              p = root / name
+              if p.exists():
+                  data = p.read_bytes()
+              else:
+                  assert name in names
+                  with urllib.request.urlopen(base+name, timeout=30) as r:
+                      data = r.read(info['bytes']+1)
+              assert len(data) == info['bytes']
+              assert hashlib.sha256(data).hexdigest() == info['sha256']
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest() == info['git_blob']
+              if not p.exists():
+                  p.write_bytes(data)
+          print('7/7 font binaries and OFL verified')
+          PY
+      - name: Synthetic exact before-after and legacy exporter
+        run: |
+          set -eu
+          PY="$RUNNER_TEMP/fc08-venv/bin/python"
+          cp runtime/resources/assets/fonts/m-plus-rounded-1c/*.woff2 .fc08-base/runtime/resources/assets/fonts/m-plus-rounded-1c/
+          export PROVIDER="$PWD/.fc08-synthetic-provider"
+          SCRIPT='import os,json; from pathlib import Path; from development.spathiphyllum import snapshot_garden as G; raw=(Path(os.environ["PROVIDER"])/"fixtures/fc08-snapshot.json").read_bytes(); c=G.prepare(raw,expected=G.FIXTURE_PIN,source_commit=G.PROVIDER_COMMIT); print(json.dumps([G.sha(c.svg),G.sha(c.receipt),c.pin]))'
+          (cd .fc08-base; PYTHONPATH="$PROVIDER:$PWD:$PWD/runtime" "$PY" -B -c "$SCRIPT") > "$RUNNER_TEMP/fc08-before"
+          PYTHONPATH="$PROVIDER:$PWD:$PWD/runtime" "$PY" -B -c "$SCRIPT" > "$RUNNER_TEMP/fc08-after"
+          cmp "$RUNNER_TEMP/fc08-before" "$RUNNER_TEMP/fc08-after"
+          echo "SYNTHETIC_BEFORE_AFTER_BYTE_PINS_EQUAL"
+          PYTHONPATH="$PROVIDER:$PWD/runtime:$PWD" "$PY" -B -m unittest -v runtime.test_runtime.Runtime.test_svg_attacks runtime.test_runtime.Runtime.test_real_mixed_signal
+      - name: Fictional production reader and profile delta
+        run: |
+          PYTHONPATH="$PWD/.fc08-real-provider:$PWD:$PWD/runtime" "$RUNNER_TEMP/fc08-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_production_consumer
+          test ! -e development/spathiphyllum/_fc08_local_binding.py
+      - name: Fictional information-profile admission delta
+        run: |
+          PYTHONPATH="$PWD/.fc08-real-provider:$PWD:$PWD/runtime" "$RUNNER_TEMP/fc08-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_real_admission
+          test ! -e development/spathiphyllum/_fc08_local_binding.py
+          echo "No private binding or output artifact retained"

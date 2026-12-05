@@ -5,58 +5,19 @@ The offline launcher first verifies the exact source trees and isolates imports.
 No acquisition, transport, writer, or credential entrypoint is invoked.
 """
 from dataclasses import dataclass
-import hashlib
 import json
-from pathlib import Path
-
-import fc08_github_writer as provider
-import operational_snapshot as operational
-import fc08_admission as admission
 from memory import instant
+from .information_provider import (provider, operational, admission, DATABRAG_COMMIT,
+                                   BLOBS, sha, canon, require, git_blob, _bind_provider,
+                                   validate_informational)
 
 # Owner-controlled, untracked, fixed-name local binding. No default, environment
 # override, or inference from the payload. The trusted launcher must verify its
 # exact bytes independently before import, as for the original private kit.
 from ._fc08_local_binding import SNAPSHOT_PIN, DECISION_PIN, SNAPSHOT_BYTES, SNAPSHOT_CUTOFF
 
-DATABRAG_COMMIT = '507a708ea9794ae1be118500c9c772ddd9e7f789'
 DIGEST_COMMIT = '851e72032929f813c30219a4ed476684236e4fd4'
 PROFILE = 'REAL_INFORMATIONAL_REVIEW_NON_LIVE'
-BLOBS = {
-    'fc08_github_writer.py': '74e0eb72261484dfdf72d4cf63f0068ebe2d9c2f',
-    'operational_snapshot.py': '38907d975ab7182227e94a8ecaecc27a74f21d75',
-    'fc08_admission.py': 'bfaee4b62755c2d6f9935565389ecfd587231cc9',
-}
-
-
-def sha(raw):
-    return hashlib.sha256(raw).hexdigest()
-
-
-def canon(doc):
-    return (json.dumps(doc, sort_keys=True, separators=(',', ':'), allow_nan=False) + '\n').encode()
-
-
-def require(ok, label):
-    if not ok:
-        raise ValueError(label)
-
-
-def git_blob(raw):
-    return hashlib.sha1(b'blob ' + str(len(raw)).encode() + b'\0' + raw).hexdigest()
-
-
-def _bind_provider():
-    root = Path(provider.__file__).resolve().parent
-    for module, name in ((provider, 'fc08_github_writer.py'),
-                         (operational, 'operational_snapshot.py'),
-                         (admission, 'fc08_admission.py')):
-        p = Path(module.__file__).resolve()
-        require(p == root / name and git_blob(p.read_bytes()) == BLOBS[name],
-                'Provider source binding: ' + name)
-    require(provider._informational.__module__ == provider.__name__, 'Provider entrypoint')
-    require(provider._validate is operational._validate and provider.parse is operational.parse
-            and provider._semantic is operational._semantic, 'Provider shared primitives')
 
 
 def validate_exact(raw, decision_raw):
@@ -64,10 +25,9 @@ def validate_exact(raw, decision_raw):
             'DES decision transcript pin')
     require(type(raw) is bytes and len(raw) == SNAPSHOT_BYTES and sha(raw) == SNAPSHOT_PIN,
             'Exact authorized snapshot required')
-    _bind_provider()
     # The original DataBrag validator performs canonicalization, schema,
     # semantic mode/quality/identity checks and the exact four-source scope.
-    doc = provider._informational(raw, SNAPSHOT_PIN)
+    doc = validate_informational(raw, SNAPSHOT_PIN)
     # A decision binding, not a reconstruction or a schema validator.
     require(doc['cutoff'] == SNAPSHOT_CUTOFF, 'DES decision cutoff')
     return doc
