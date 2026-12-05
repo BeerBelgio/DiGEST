@@ -66,7 +66,7 @@ def render_doc(doc, *, centric=True):
 
 
 def _render_doc(doc, *, centric=True, profile):
-    if profile is E._ReviewProfile.REAL_INFORMATIONAL:
+    if profile in (E._ReviewProfile.REAL_INFORMATIONAL, E._ReviewProfile.PRODUCTION):
         if not centric or doc["synthetic"] is not False or doc["policy"] != "FC08-INFORMATIONAL/1":
             raise ValueError("Real review profile mismatch")
     elif profile is not E._ReviewProfile.SYNTHETIC or doc["synthetic"] is not True:
@@ -152,10 +152,15 @@ def _render_doc(doc, *, centric=True, profile):
     root.set("data-source-contract", profile.value)
     exporter = (E.export_real_review_svg if profile is E._ReviewProfile.REAL_INFORMATIONAL
                 else E.export_snapshot_svg)
-    svg = exporter(ET.tostring(root, encoding="utf-8"), display,
-                                 private_ids=tuple(row["id"] for row,_ in pairs),
-                                 font_loader=lambda: fonts,
-                                 world=evidence["world"] if centric else None)
+    export_args = dict(private_ids=tuple(row["id"] for row,_ in pairs),
+                       font_loader=lambda: fonts,
+                       world=evidence["world"] if centric else None)
+    if profile is E._ReviewProfile.PRODUCTION:
+        svg, proof = E.export_production_pair(ET.tostring(root, encoding="utf-8"), display,
+                                              **export_args)
+        evidence["profile_equivalence"] = proof
+    else:
+        svg = exporter(ET.tostring(root, encoding="utf-8"), display, **export_args)
     mapping = [{"id":row["id"], "seed":p.pid, "position":list(positions[p.pid]),
                 "project_state":row["state"], "collaboration":row["collaboration"],
                 "variegation":row["collaboration"] is True,
