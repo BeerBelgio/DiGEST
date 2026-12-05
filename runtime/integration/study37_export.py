@@ -10,6 +10,7 @@ No source SVG, history, file path or project identity is copied into output.
 from __future__ import annotations
 
 from copy import deepcopy
+from enum import Enum
 import importlib.util
 import math
 import re
@@ -201,7 +202,18 @@ def _r6_dimensions(root,world):
     return x,y,w,h
 
 
-def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None):
+class _ReviewProfile(Enum):
+    SYNTHETIC = "DATABRAG_SYNTHETIC_SNAPSHOT_REVIEW"
+    REAL_INFORMATIONAL = "DATABRAG_REAL_INFORMATIONAL_REVIEW"
+
+
+def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None,
+              profile=_ReviewProfile.SYNTHETIC):
+    real_review = profile is _ReviewProfile.REAL_INFORMATIONAL
+    if profile is not _ReviewProfile.SYNTHETIC and not real_review:
+        raise ValueError("Unknown internal review profile")
+    if real_review and (not snapshot_review or world is None):
+        raise ValueError("Real review requires Centric snapshot dimensions")
     if world is not None:
         if not snapshot_review:
             raise ValueError("Dynamic dimensions restricted to snapshot review")
@@ -209,7 +221,7 @@ def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None):
     elif (root.get("viewBox"), root.get("width"), root.get("height")) != (
         "0 0 1200 530", "1200", "530"):
         raise ValueError("Invalid source Garden dimensions")
-    lifecycle, source = (("FC08_STATELESS_NEUTRAL/1", "DATABRAG_SYNTHETIC_SNAPSHOT_REVIEW")
+    lifecycle, source = (("FC08_STATELESS_NEUTRAL/1", profile.value)
                          if snapshot_review else
                          ("STUDY37_STATUS_MATURITY_INDEPENDENT_GROWTH_V1_PROPOSED",
                           "PRIVATE_STATUS_AND_PARTIAL_DOCUMENTED_EVIDENCE_NOT_LIVE"))
@@ -257,8 +269,13 @@ def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None):
                        height=root.get("height"), viewBox=root.get("viewBox"), role="img",
                        attrib={"aria-labelledby": "t desc"})
     ET.SubElement(clean, TAG("title"), id="t").text = (
+        "Spatophillium Snapshot - real informational review - non-live" if real_review else
         ("Spatophillium Snapshot - synthetic review" if world is not None else "Spathiphyllum Snapshot - synthetic review") if snapshot_review else TITLE)
-    if snapshot_review:
+    if real_review:
+        desc = ("Spatophillium Snapshot; real informational review; non-live; " +
+                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
+    elif snapshot_review:
         desc = (("Spatophillium" if world is not None else "Spathiphyllum") + " Snapshot; synthetic review; " +
                 "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
                 ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
@@ -346,10 +363,24 @@ def export_public_svg(private_bytes: bytes, counts: dict[str,int], *, private_id
 
 SNAPSHOT_FOOTER = "SNAPSHOT / SYNTHETIC / F = FROZEN"
 CENTRIC_FOOTER = "Spatophillium / SNAPSHOT / F = FROZEN"
+REAL_REVIEW_FOOTER = "Spatophillium / REVIEW / F = FROZEN"
 
 
 def export_snapshot_svg(private_bytes, display, *, private_ids, font_loader=None, world=None):
     """Separate synthetic snapshot boundary; original integer gate unchanged."""
+    return _export_snapshot_svg(private_bytes, display, private_ids=private_ids,
+                                font_loader=font_loader, world=world,
+                                profile=_ReviewProfile.SYNTHETIC)
+
+
+def export_real_review_svg(private_bytes, display, *, private_ids, font_loader=None, world):
+    """Explicit local real-information review; never publication authority."""
+    return _export_snapshot_svg(private_bytes, display, private_ids=private_ids,
+                                font_loader=font_loader, world=world,
+                                profile=_ReviewProfile.REAL_INFORMATIONAL)
+
+
+def _export_snapshot_svg(private_bytes, display, *, private_ids, font_loader, world, profile):
     if not isinstance(display, dict) or tuple(display) != METRIC_LABELS:
         raise ValueError("Snapshot panel inventory")
     if any(type(v) is not str or not re.fullmatch(r"(?:N/A|[0-9]{1,16}(?: F)?)", v)
@@ -357,8 +388,8 @@ def export_snapshot_svg(private_bytes, display, *, private_ids, font_loader=None
         raise ValueError("Snapshot panel display")
     root = _parse(private_bytes)
     nodes = root.xpath(".//*[local-name()='text']")
-    expected = [v for k in METRIC_LABELS for v in (k, display[k])] + [CENTRIC_FOOTER if world is not None else SNAPSHOT_FOOTER]
+    expected = [v for k in METRIC_LABELS for v in (k, display[k])] + [REAL_REVIEW_FOOTER if profile is _ReviewProfile.REAL_INFORMATIONAL else CENTRIC_FOOTER if world is not None else SNAPSHOT_FOOTER]
     if [n.text for n in nodes] != expected or any(n.tag != TAG("text") or len(n) for n in nodes):
         raise ValueError("Snapshot panel content mismatch")
     _outlined(root, font_loader, text_count=17)
-    return _sanitize(root, display, private_ids=private_ids, snapshot_review=True, world=world)
+    return _sanitize(root, display, private_ids=private_ids, snapshot_review=True, world=world, profile=profile)
