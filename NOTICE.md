@@ -1,6 +1,6 @@
 # DiGEST — development and distribution notice
 
-**0.14.0 · STAGING / PARTIAL — 1 December 2026.**
+**0.15.0 · SOURCE PRE-RELEASE PREPARATION / STAGING / PARTIAL — 8 December 2026.**
 
 DiGEST (Digital Generative EcoSystem Tool) is developed by BeerBelgio. This notice identifies the scope of the software license and separate artistic permissions for the version expressly published by BeerBelgio. Earlier private development notices are historical records, not grants of additional rights. Private preparation does not authorize public distribution. Existing third-party licenses and notices remain applicable.
 
@@ -18,7 +18,7 @@ See [OUTPUT-TERMS.md](OUTPUT-TERMS.md) for the distinct noncommercial permission
 
 ## Spathiphyllum / Studio 37
 
-The base Spathiphyllum generative system is included in the source distribution under the software/output terms above. The original artistic configuration and historical example counters may be retained; users may supply their own data within the current contracts. This does not authorize distribution of the production Garden, non-approved real datasets, private configuration, botanical memory, credentials, production checkpoints or unrelated third-party assets. Historical documents referring to a private artistic reference record their original development state. The original BeerBelgio graphic claim may remain in historical demos and renders as evidence of provenance. No standalone brand or trademark license is granted; no endorsement is implied. The DiGEST wordmark identifies the project. Attribution is separate from the presence of the historical graphic claim. These reservations do not restrict rights independently granted under the software license or applicable law.
+The base Spathiphyllum generative system is included in the source distribution under the software/output terms above. The original artistic configuration and historical example counters may be retained; users may supply their own data within the current contracts. This does not authorize bundling the production Garden, non-approved real datasets, private configuration, botanical memory, credentials, production checkpoints or unrelated third-party assets in this source release. The separately approved first public Spatophillium Garden is displayed on the BeerBelgio profile; that publication does not grant additional software, artwork or brand rights. Historical documents referring to a private artistic reference record their original development state. The original BeerBelgio graphic claim may remain in historical demos and renders as evidence of provenance. No standalone brand or trademark license is granted; no endorsement is implied. The DiGEST wordmark identifies the project. Attribution is separate from the presence of the historical graphic claim. These reservations do not restrict rights independently granted under the software license or applicable law.
 
 ## Third-party font provenance — M PLUS Rounded 1c
 
@@ -33,6 +33,6 @@ See [Third-party dependencies](docs/THIRD-PARTY-NOTICES.md) for the version-spec
 
 ## Distribution boundary
 
-The owner-approved SVG-only PUBLIC / STAGING distribution gate does not close the historical XML/raster oracle (BLOCKED / NOT_RUN), certify FINAL or activate Garden LIVE. This notice does not itself change repository visibility. Software and output permissions apply to the authorized published version, not unrelated private material. No trademark clearance or legal certification is represented. Commercial arrangements are handled individually in writing.
+The owner-approved SVG-only PUBLIC / STAGING source distribution gate does not close the historical XML/raster oracle (BLOCKED / NOT_RUN) or certify FINAL. The separate FC08 first Garden publication is DES/owner accepted; this source pre-release preparation neither republishes it nor activates automation. This notice does not itself change repository visibility. Software and output permissions apply to the authorized published version, not unrelated private material. No trademark clearance or legal certification is represented. Commercial arrangements are handled individually in writing.
 
 The integrated `application/` source is within the same distribution terms when expressly published by BeerBelgio. Its frozen 0.13.0 core preserves the original notices verbatim. No dependency binaries, fonts, owner archives or WildFlowers implementation are supplied; no additional artistic rights are granted.

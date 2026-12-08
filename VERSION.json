@@ -1,0 +1,18 @@
+{
+  "version": "0.15.0",
+  "title": "DiGEST 0.15.0 — Spatophillium Live",
+  "status": "SOURCE_PRERELEASE_PREPARATION",
+  "release_authorized": false,
+  "application_version": "0.14.0",
+  "frozen_core_version": "0.13.0",
+  "application_baseline_commit": "e4b87ebeb44c4325e2e84f1c7597ab92b36abe0a",
+  "application_baseline_tree": "61f2ffb976ab32abf023b2c8d12a1337a42813fb",
+  "fc08_first_live": "CLOSED_DES_OWNER_ACCEPTED",
+  "first_live_date": "2026-12-08",
+  "data_provider_validator_commit": "507a708ea9794ae1be118500c9c772ddd9e7f789",
+  "snapshot_output_commit": "9f47a9f9501ab21c8c95ffa9a47f66f31158ca64",
+  "public_profile_commit": "a5fdf5efb481cafb630a893384ae0e2f883727a7",
+  "artistic_mode": "A_STATELESS",
+  "automation_active": false,
+  "historical_native_oracle": "BLOCKED_NOT_RUN"
+}
