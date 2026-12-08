@@ -59,3 +59,7 @@ blocked. FC05 is the consolidated qualification before development merge.
 
 [GitHub runtime and activation gates](FC07.md) describes the three-runner
 synthetic handoff, the private-data boundary and how to retire this candidate.
+
+## 8 December 2026 — release closeout
+
+FC08 FIRST LIVE CLOSED / DES ACCEPTED. The first production snapshot, candidate and profile promotion are accepted; the owner confirmed artistic acceptance and profile visualization. See [the 0.15.0 release record](../../docs/RELEASE-0.15.0.md) for immutable public pins, evidence scope and rollback. This dated closeout supersedes earlier pending-production wording only for the accepted first FC08 cycle. Earlier phase descriptions and gates remain historical evidence; no new authority, automatic publication, local journal migration, counter activation or artistic change follows.

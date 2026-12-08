@@ -15,3 +15,7 @@ Use original public code/resources at exact pins. Compare synthetic n2 output an
 ## Future production work
 
 Separate DES authority required for an explicit production profile, exact output commit plus independent digest, semantic transitions and separate conditional profile publication. No real output commit or pin asserted here. No merge automatically. Close Draft/revert this additive delta to recover the prior public synthetic application; private accepted kit and public last-good untouched.
+
+## 8 December 2026 — release closeout
+
+FC08 FIRST LIVE CLOSED / DES ACCEPTED. The first production snapshot, candidate and profile promotion are accepted; the owner confirmed artistic acceptance and profile visualization. See [the 0.15.0 release record](../../docs/RELEASE-0.15.0.md) for immutable public pins, evidence scope and rollback. This dated closeout supersedes earlier pending-production wording only for the accepted first FC08 cycle. Earlier phase descriptions and gates remain historical evidence; no new authority, automatic publication, local journal migration, counter activation or artistic change follows.
