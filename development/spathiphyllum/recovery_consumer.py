@@ -5,7 +5,6 @@ import re
 from memory import instant, require
 from operational_snapshot import decode, parse
 from snapshot_provider import encode, fields, sha
-from .snapshot_garden import layout, panel, render_doc
 
 
 @dataclass(frozen=True)
@@ -19,14 +18,17 @@ class Accepted:
 
 
 def artistic_input(doc):
+    from .snapshot_garden import layout, panel
+
     # This is the data-dependent renderer input. Keep the rendered project
     # order, state and true collaboration signal, and the actual panel labels.
     projects = [(p['id'], p['state'], p['collaboration'] is True) for p, _ in layout(doc['projects'])]
     return dict(projects=projects, panel=panel(doc))
 
 
-def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=render_doc):
-    doc = decode(raw, pin)
+def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=None, validator=decode,
+            receipt_schema='digest-recovery-synthetic/1'):
+    doc = validator(raw, pin)
     require(type(commit) is str and re.fullmatch('[a-f0-9]{40}', commit), 'snapshot commit')
     current = {'snapshot_sha256': pin, 'commit': commit, 'cutoff': doc['cutoff'],
                'source_cutoffs': [[s['source_id'], s['kind'], s['cutoff']] for s in doc['sources']]}
@@ -35,7 +37,7 @@ def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=re
     if last_good is not None:
         previous = parse(last_good.receipt, last_good_pin)
         fields(previous, 'schema processed represented artistic_sha256 svg_sha256')
-        require(previous['schema'] == 'digest-recovery-synthetic/1' and
+        require(previous['schema'] == receipt_schema and
                 previous['svg_sha256'] == sha(last_good.svg), 'last-good integrity')
         observed = previous['processed']
         a = {(r, k): instant(t) for r, k, t in observed['source_cutoffs']}
@@ -48,7 +50,10 @@ def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=re
         if artistic == previous['artistic_sha256']:
             receipt = dict(previous, processed=current)
             return 'ARTISTIC_NOOP', Accepted(encode(receipt), last_good.svg)
+    if renderer is None:
+        from .snapshot_garden import render_doc
+        renderer = render_doc
     svg = renderer(doc)[0]
-    new = encode(dict(schema='digest-recovery-synthetic/1', processed=current, represented=current,
+    new = encode(dict(schema=receipt_schema, processed=current, represented=current,
                       artistic_sha256=artistic, svg_sha256=sha(svg)))
     return 'RENDERED', Accepted(new, svg)

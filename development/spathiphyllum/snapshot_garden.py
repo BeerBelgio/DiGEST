@@ -67,7 +67,10 @@ def render_doc(doc, *, centric=True):
 
 def _render_doc(doc, *, centric=True, profile):
     if profile in (E._ReviewProfile.REAL_INFORMATIONAL, E._ReviewProfile.PRODUCTION):
-        if not centric or doc["synthetic"] is not False or doc["policy"] != "FC08-INFORMATIONAL/1":
+        accepted_policies = ("FC08-INFORMATIONAL/1",)
+        if profile is E._ReviewProfile.PRODUCTION:
+            accepted_policies += ("DES-RECOVERY/1",)
+        if not centric or doc["synthetic"] is not False or doc["policy"] not in accepted_policies:
             raise ValueError("Real review profile mismatch")
     elif profile is not E._ReviewProfile.SYNTHETIC or doc["synthetic"] is not True:
         raise ValueError("Synthetic review profile mismatch")

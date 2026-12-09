@@ -9,6 +9,9 @@ on:
   pull_request_target:
     branches: [main]
     types: [closed]
+  workflow_run:
+    workflows: ['pages-build-deployment']
+    types: [completed]
   deployment_status:
 permissions: {}
 jobs:
@@ -16,9 +19,14 @@ jobs:
     if: >-
       (github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted) ||
       github.event_name == 'release' ||
-      (github.event_name == 'pull_request_target' && github.event.pull_request.merged) ||
-      (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' &&
-       github.event.deployment.environment == 'github-pages' && github.event.deployment.ref == 'main')
+      (github.repository_id == '1478953693' && github.event_name == 'pull_request_target' &&
+       github.event.pull_request.merged) ||
+      (github.repository_id != '1478953693' && github.event_name == 'workflow_run' &&
+       github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' &&
+       github.event.workflow_run.head_repository.id == github.event.repository.id) ||
+      (github.repository_id != '1478953693' && github.event_name == 'deployment_status' &&
+       github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'github-pages' &&
+       (github.event.deployment.ref == 'main' || github.event.deployment.ref == 'refs/heads/main'))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment: recovery-source-notification
@@ -37,9 +45,10 @@ jobs:
             (if $event == "push" then {kind:"commit",native:.after}
              elif $event == "release" then {kind:"release",native:(.release.id|tostring)}
              elif $event == "pull_request_target" then {kind:"pr",native:(.pull_request.id|tostring)}
-             elif $event == "deployment_status" then {kind:"pages-deployment",native:(.deployment.id|tostring)}
+             elif $event == "workflow_run" then {kind:"run",native:(.workflow_run.id|tostring)}
+             elif $event == "deployment_status" then {kind:"pages-head",native:.deployment.sha}
              else error("unsupported event") end)
-            | select(if .kind=="commit" then (.native|test("^[0-9a-f]{40}$"))
+            | select(if (.kind=="commit" or .kind=="pages-head") then (.native|test("^[0-9a-f]{40}$"))
                      else (.native|test("^[1-9][0-9]{0,19}$")) end)
             | {ref:"main",inputs:(. + {source:$repository_id})}
           ' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/recovery-notice.json"

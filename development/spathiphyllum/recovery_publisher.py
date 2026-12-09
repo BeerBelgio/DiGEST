@@ -18,7 +18,12 @@ def promote(work, remote, expected, old_pin, svg, pin, *, mode):
     require(target.is_relative_to(work.parent), 'qualification remote outside scratch')
     address = local_remote(target)
     require(not git(target, 'remote').strip(), 'qualification remote must not forward')
-    ref = _Writer(REF, git)
+    return promote_exact(work, address, git, REF, expected, old_pin, svg, pin)
+
+
+def promote_exact(work, address, git, branch, expected, old_pin, svg, pin):
+    require(sha(svg) == pin, 'candidate SVG digest')
+    ref = _Writer(branch, git)
     require(ref.ref(work, address) == expected, 'stale profile')
     git(work, 'fetch', '--no-tags', address, expected)
     require(sha(git(work, 'show', expected + ':' + SVG)) == old_pin, 'profile last-good mismatch')
@@ -35,7 +40,7 @@ def promote(work, remote, expected, old_pin, svg, pin, *, mode):
             'unexpected profile delta')
     child = git(work, 'commit-tree', tree, '-p', expected, data=b'Qualification SVG\n').decode().strip()
     require(ref.ref(work, address) == expected, 'stale profile')
-    git(work, 'push', '--porcelain', address, child + ':' + REF)
+    git(work, 'push', '--porcelain', address, child + ':' + branch)
     require(ref.ref(work, address) == child, 'uncertain profile push')
     git(work, 'fetch', '--no-tags', address, child)
     require(git(work, 'show', child + ':' + SVG) == svg and ref.ref(work, address) == child,

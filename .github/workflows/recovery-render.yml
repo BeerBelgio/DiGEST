@@ -1,0 +1,169 @@
+name: DiGEST operational recovery
+on:
+  workflow_dispatch:
+    inputs:
+      commit: {type: string, default: ''}
+      pin: {type: string, default: ''}
+      authority: {type: string, default: ''}
+permissions: {}
+concurrency:
+  group: digest-recovery
+  queue: max
+  cancel-in-progress: false
+jobs:
+  render:
+    if: github.repository_id == '1472046653' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && (vars.RECOVERY_MODE == 'shadow' || vars.RECOVERY_MODE == 'live') && vars.RECOVERY_DG_HEAD == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    environment: recovery-digest
+    permissions:
+      contents: write
+    outputs:
+      head: ${{ steps.render.outputs.render_head }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: ${{ vars.RECOVERY_DB_HEAD }}
+          path: .recovery-provider
+          persist-credentials: false
+      - name: Verify approved exact code pins
+        env:
+          SELF: ${{ github.sha }}
+          PROVIDER: ${{ vars.RECOVERY_DB_HEAD }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$SELF"
+          test "$(git -C .recovery-provider rev-parse HEAD)" = "$PROVIDER"
+      - name: Prepare Ubuntu renderer
+        run: |
+          python3 -m venv "$RUNNER_TEMP/recovery-venv"
+          "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Verify exact original public fonts
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          root = pathlib.Path('runtime/resources/assets/fonts/m-plus-rounded-1c')
+          m = json.loads((root / 'manifest.json').read_bytes())
+          assert m['source_repository'] == 'BeerBelgio/beerbelgio.github.io'
+          assert m['source_commit'] == 'a2a6a2d7c5c3f94375ee62a907effc1a64e171bd'
+          assert m['source_path'] == 'assets/fonts/m-plus-rounded-1c'
+          base = 'https://raw.githubusercontent.com/BeerBelgio/beerbelgio.github.io/a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/assets/fonts/m-plus-rounded-1c/'
+          names = {'m-plus-rounded-1c-latin-'+str(w)+'-normal.woff2' for w in (100,300,400,500,700,800,900)}
+          assert set(m['files']) == names | {'OFL.txt'}
+          for name, info in m['files'].items():
+              p = root / name
+              if p.exists():
+                  data = p.read_bytes()
+              else:
+                  assert name in names
+                  with urllib.request.urlopen(base+name, timeout=30) as r:
+                      data = r.read(info['bytes']+1)
+              assert len(data) == info['bytes']
+              assert hashlib.sha256(data).hexdigest() == info['sha256']
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest() == info['git_blob']
+              if not p.exists():
+                  p.write_bytes(data)
+          print('7/7 font binaries and OFL verified')
+          PY
+      - name: Restore, render and seal incremental state
+        id: render
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
+          RECOVERY_RENDER_SENDER_ID: ${{ vars.RECOVERY_RENDER_SENDER_ID }}
+          RECOVERY_AUTHORITY_SHA256: ${{ vars.RECOVERY_AUTHORITY_SHA256 }}
+          RECOVERY_MODE: ${{ vars.RECOVERY_MODE }}
+          RECOVERY_ALLOW_LIVE: ${{ vars.RECOVERY_ALLOW_LIVE }}
+        run: PYTHONPATH="$PWD/.recovery-provider:$PWD/runtime:$PWD" "$RUNNER_TEMP/recovery-venv/bin/python" -B -m development.spathiphyllum.recovery_hosted render
+  publish:
+    needs: render
+    if: vars.RECOVERY_MODE == 'live' && vars.RECOVERY_ALLOW_LIVE == 'yes' && needs.render.outputs.head != ''
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    environment: recovery-profile
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: ${{ vars.RECOVERY_DB_HEAD }}
+          path: .recovery-provider
+          persist-credentials: false
+      - name: Verify approved exact code pins
+        env:
+          SELF: ${{ github.sha }}
+          PROVIDER: ${{ vars.RECOVERY_DB_HEAD }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$SELF"
+          test "$(git -C .recovery-provider rev-parse HEAD)" = "$PROVIDER"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        id: app
+        with:
+          client-id: ${{ vars.RECOVERY_PUBLISH_CLIENT_ID }}
+          private-key: ${{ secrets.RECOVERY_PUBLISH_PRIVATE_KEY }}
+          owner: BeerBelgio
+          repositories: BeerBelgio
+          permission-contents: write
+      - name: Conditionally promote the exact SVG
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          RECOVERY_RENDER_HEAD: ${{ needs.render.outputs.head }}
+          RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
+          RECOVERY_RENDER_SENDER_ID: ${{ vars.RECOVERY_RENDER_SENDER_ID }}
+          RECOVERY_AUTHORITY_SHA256: ${{ vars.RECOVERY_AUTHORITY_SHA256 }}
+          RECOVERY_MODE: ${{ vars.RECOVERY_MODE }}
+          RECOVERY_ALLOW_LIVE: ${{ vars.RECOVERY_ALLOW_LIVE }}
+        run: PYTHONPATH="$PWD/.recovery-provider:$PWD" python3 -B -m development.spathiphyllum.recovery_hosted publish
+  rollback:
+    if: github.repository_id == '1472046653' && github.ref == 'refs/heads/main' && github.run_attempt == '1' && github.actor_id == '310602177' && vars.RECOVERY_MODE == 'rollback' && vars.RECOVERY_DG_HEAD == github.sha
+    runs-on: ubuntu-24.04
+    timeout-minutes: 6
+    environment: recovery-profile
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: ${{ vars.RECOVERY_DB_HEAD }}
+          path: .recovery-provider
+          persist-credentials: false
+      - name: Verify approved exact code pins
+        env:
+          SELF: ${{ github.sha }}
+          PROVIDER: ${{ vars.RECOVERY_DB_HEAD }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$SELF"
+          test "$(git -C .recovery-provider rev-parse HEAD)" = "$PROVIDER"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        id: app
+        with:
+          client-id: ${{ vars.RECOVERY_PUBLISH_CLIENT_ID }}
+          private-key: ${{ secrets.RECOVERY_PUBLISH_PRIVATE_KEY }}
+          owner: BeerBelgio
+          repositories: BeerBelgio
+          permission-contents: write
+      - name: Restore previously approved bytes with a forward commit
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
+          RECOVERY_MODE: ${{ vars.RECOVERY_MODE }}
+          RECOVERY_ROLLBACK_B64: ${{ vars.RECOVERY_ROLLBACK_B64 }}
+          RECOVERY_ROLLBACK_SHA256: ${{ vars.RECOVERY_ROLLBACK_SHA256 }}
+        run: PYTHONPATH="$PWD/.recovery-provider:$PWD" python3 -B -m development.spathiphyllum.recovery_hosted rollback
