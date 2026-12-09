@@ -221,3 +221,49 @@ class HostedCredentialRouting(unittest.TestCase):
                 with self.assertRaises(StopBeforeIO):
                     hosted.main(mode)
             self.assertEqual(calls, expected)
+
+
+class KeylessConsumerAdmission(unittest.TestCase):
+    def test_exact_keyless_grant_admission_and_negative_controls(self):
+        import base64
+        from unittest.mock import patch
+        from recovery_standing import RULES, OWNER
+        from snapshot_provider import encode
+        from test_recovery_standing import EXPIRES
+        from . import recovery_hosted as hosted
+
+        migration = '4' * 64
+        doc = dict(schema=RULES, migration=migration, owner=OWNER, valid_from=AT,
+                   expires=EXPIRES, sources={'1478953693':['merge']}, keys={})
+        for sources, valid in ((doc['sources'], True), ({'1383674086':['release']}, True),
+                               ({'1383674086':['commit']}, False),
+                               ({'1383674086':['pages']}, False),
+                               ({'1383674086':['collaboration','release']}, False)):
+            with self.subTest(sources=sources):
+                raw = encode(dict(doc, sources=sources))
+                grant_pin = sha(raw)
+                head = 'a' * 40
+                env = dict(GITHUB_REPOSITORY='BeerBelgio/DiGEST',
+                           GITHUB_REPOSITORY_ID=hosted.REPOSITORY_ID,
+                           GITHUB_REF='refs/heads/main', GITHUB_WORKFLOW_REF=hosted.WORKFLOW,
+                           GITHUB_SHA=head, GITHUB_WORKFLOW_SHA=head, RECOVERY_DG_HEAD=head,
+                           GITHUB_EVENT_NAME='workflow_dispatch', GITHUB_RUN_ATTEMPT='1',
+                           RECOVERY_MODE='shadow', RECOVERY_RENDER_SENDER_ID='511',
+                           RECOVERY_AUTHORITY_SHA256=migration, RECOVERY_STANDING_ENABLED='yes',
+                           RECOVERY_STANDING_B64=base64.b64encode(raw).decode(),
+                           RECOVERY_STANDING_SHA256=grant_pin)
+                event = dict(sender={'id':511}, inputs=dict(commit=head, pin='b'*64,
+                             authority=migration, standing=grant_pin))
+                with patch.object(hosted, 'now', return_value=AT):
+                    if not valid:
+                        with self.assertRaisesRegex(Blocked, 'signing keys required'):
+                            hosted.trusted_context(env, event, ('shadow',))
+                        continue
+                    self.assertEqual(hosted.trusted_context(env, event, ('shadow',)), event['inputs'])
+                    with self.assertRaisesRegex(Blocked, 'standing pin'):
+                        hosted.trusted_context(env, dict(event, inputs=dict(event['inputs'], standing='c'*64)), ('shadow',))
+                    with self.assertRaisesRegex(Blocked, 'standing pin'):
+                        hosted.trusted_context(dict(env, RECOVERY_STANDING_ENABLED='no'), event, ('shadow',))
+                with patch.object(hosted, 'now', return_value=EXPIRES):
+                    with self.assertRaisesRegex(Blocked, 'inactive'):
+                        hosted.trusted_context(env, event, ('shadow',))

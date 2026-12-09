@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   qualify:
-    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/operational-recovery' || github.head_ref == 'echo/recovery-fix02')
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/operational-recovery' || github.head_ref == 'echo/recovery-fix02' || github.head_ref == 'echo/standing-key-scope')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: 6294620ca67e81a7f7b715136f4a5174b607f97a
+          ref: c36eee0df8caf137060fd7e764cf83be44d71a37
           path: .recovery-provider
           persist-credentials: false
       - name: Verify exact heads and install pinned renderer dependencies
@@ -27,8 +27,8 @@ jobs:
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(git -C .recovery-provider rev-parse HEAD)" = 6294620ca67e81a7f7b715136f4a5174b607f97a
-          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = a7259374f5345aca5ad4c7ce439beca6d82ca5f9
+          test "$(git -C .recovery-provider rev-parse HEAD)" = c36eee0df8caf137060fd7e764cf83be44d71a37
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 48333399e60888f8a7b4b3b2287201c0e794a839
           python3 -m venv "$RUNNER_TEMP/recovery-venv"
           "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
       - name: FIX02 read-only identity and exact real checkpoint probe

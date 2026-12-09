@@ -51,3 +51,18 @@ Use the [thin caller example](recovery/source-notification.yml.example) for an a
 For the first shadow setup, hold intake/render/publish until the owner has approved the migration and standing authority pins and validated access to Actions job evidence with the actual runner token. Then set the DataBrag `RECOVERY_WORKFLOW_EVIDENCE` switch for the approved configuration, once the DES registry file and reusable workflow are available on the reviewed ancestry. The tested host fixtures do not prove the future App permissions or retention settings. If job evidence is inaccessible, the affected facts remain in review; do not copy raw log archives to public storage.
 
 DiGEST consumes the existing per-project `collaboration` field. A verified external or mixed integration can set that flag without producing credit for the owner's COMMITS or changing the metrics schema. Replay and multiple contributions to the same project neither increase the flag nor trigger another render. The consumer sees no contributor identities or proof records. Renderer behavior and the n12 limit are preserved. No production renderer, writer or configuration change is contained in this delta.
+
+
+### Standing key scope — qualification only
+
+The shared DataBrag validator permits `keys: {}` only for grants restricted
+to merge and/or release. Other routes, including any mixed grant containing
+commit, pages or collaboration, retain the personal signing key requirement.
+DiGEST checks the same independent authority and standing pins, owner,
+source scope and validity interval as before. No consumer production code
+change is needed. A standing grant alone does not authorize counter credit:
+the separate migration coverage proof is still required.
+
+No grant is issued or enabled in this candidate. The first proposed scope
+is DES merge only; the observational checkpoint and public FC08 remain
+unchanged. A separate owner GO and coverage review precede activation.
