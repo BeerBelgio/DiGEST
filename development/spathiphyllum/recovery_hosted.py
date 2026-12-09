@@ -8,8 +8,8 @@ from fc08_github_writer import _informational
 from memory import require
 from operational_snapshot import parse
 from recovery_git import GitFiles, github_workspace, sealed, unseal
-from recovery_operational import FC08_COMMIT, FC08_PIN, SNAPSHOT, STATE_PATH, STORAGE, read_state, validate_snapshot
-from snapshot_provider import encode, fields, sha
+from recovery_operational import FC08_COMMIT, FC08_PIN, SNAPSHOT, STATE_PATH, STORAGE, oid, read_state, validate_snapshot
+from snapshot_provider import encode, fields, hex64, sha
 from .recovery_consumer import Accepted, artistic_input, receive
 from .recovery_publisher import SVG, promote_exact
 
@@ -41,6 +41,12 @@ def trusted_context(e, event, mode):
 def restore(files):
     state = unseal(files[RECEIPT])
     fields(state, 'authority source snapshot receipt receipt_pin svg_pin profile')
+    fields(state['profile'], 'expected before')
+    oid(state['profile']['expected'])
+    oid(state['source'])
+    for pin in ('authority', 'snapshot', 'receipt_pin', 'svg_pin'):
+        hex64(state[pin])
+    hex64(state['profile']['before'])
     require(state['svg_pin'] == sha(files[OUTPUT]), 'persisted SVG digest')
     receipt = encode(state['receipt'])
     parse(receipt, state['receipt_pin'])
@@ -83,10 +89,14 @@ def render_cycle(store, source, request, first_candidate, profile_head, profile_
     if files:
         prior, last = restore(files)
         require(profile_pin in (prior['profile']['before'], prior['svg_pin']), 'profile artwork drift')
-        if prior['snapshot'] == request['pin'] and prior['authority'] == request['authority']:
-            # The storage commit can change for observations only. The exact
-            # snapshot remains processed, and no new SVG is issued.
+        if prior['snapshot'] == request['pin']:
+            # Neither a newer storage commit nor reapproval of the same
+            # independently verified bytes requires recomputing the artwork.
             require(sha(raw) == prior['snapshot'], 'snapshot drift')
+            if prior['authority'] != request['authority']:
+                require(source.head() == request['commit'], 'authority superseded during replay')
+                updated = {**files, RECEIPT: sealed(dict(prior, authority=request['authority']))}
+                head = store.save(head, updated)
             return head, 'REPLAY'
     else:
         require(profile_head == PROFILE_SEED and profile_pin == PROFILE_SEED_SHA, 'profile seed drift')
@@ -126,8 +136,6 @@ def rollback(e, event):
     raw = base64.b64decode(e['RECOVERY_ROLLBACK_B64'], validate=True)
     decision = parse(raw, e['RECOVERY_ROLLBACK_SHA256'])
     fields(decision, 'expected expected_svg prior prior_svg')
-    from recovery_operational import oid
-    from snapshot_provider import hex64
     for name in ('expected', 'prior'):
         oid(decision[name])
     for name in ('expected_svg', 'prior_svg'):

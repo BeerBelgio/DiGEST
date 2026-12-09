@@ -12,13 +12,17 @@ from recovery_operational import FC08_PIN, SNAPSHOT, STATE_PATH
 from snapshot_output import git
 from snapshot_provider import sha
 from test_recovery_operational import approved, bare, Sources, AT, LATER
-from .recovery_hosted import (bootstrap, input_snapshot, render_cycle, restore, OUTPUT, RECEIPT, PROFILE_SEED)
+from .recovery_hosted import (bootstrap, input_snapshot, render_cycle, restore, OUTPUT, RECEIPT, PROFILE_SEED, render_production)
 
 
 class HostedChain(unittest.TestCase):
     def setUp(self):
         if not (os.environ.get('RECOVERY_SEED_FILE') and os.environ.get('RECOVERY_SEED_SVG')):
             self.skipTest('explicitly pinned public seed and SVG required')
+
+    def test_production_n12_limit_is_unchanged(self):
+        with self.assertRaisesRegex(Blocked, 'n12'):
+            render_production({'projects': [None] * 13})
 
     def test_seed_shadow_reload_and_noop_with_real_renderer(self):
         seed = Path(os.environ['RECOVERY_SEED_FILE']).read_bytes()
@@ -53,14 +57,22 @@ class HostedChain(unittest.TestCase):
             self.assertEqual(sha(raw), ask['pin'])
             self.assertEqual(render_cycle(store, source, dict(ask, commit=head), first,
                                           PROFILE_SEED, sha(artwork)), (render_head, 'REPLAY'))
+            reviewed_pin = '8' * 64
+            head, raw, _ = shadow_cycle(source, seed, a, reviewed_pin, fixture.rest(), None, alternate, LATER)
+            reopened, flag = render_cycle(store, source, dict(commit=head, authority=reviewed_pin, pin=sha(raw)),
+                                           first, PROFILE_SEED, sha(artwork))
+            self.assertEqual(flag, 'REPLAY')
+            replay, kept = restore(store.read(reopened))
+            self.assertEqual(replay['authority'], reviewed_pin)
+            self.assertEqual(kept, previous)
             projects = [dict(p, collaboration=False if p['collaboration'] is None else p['collaboration'])
                         for p in catalog[0]]
             self.assertNotEqual(projects, catalog[0])
-            head, raw, _ = shadow_cycle(source, seed, a, pin, fixture.rest(), None,
+            head, raw, _ = shadow_cycle(source, seed, a, reviewed_pin, fixture.rest(), None,
                                        (projects, catalog[1]), '2026-12-10T02:00:00Z')
             def forbid_render(doc):
                 self.fail('unexpected render')
-            update = dict(commit=head, authority=pin, pin=sha(raw))
+            update = dict(commit=head, authority=reviewed_pin, pin=sha(raw))
             next_head, flag = render_cycle(store, source, update, first, PROFILE_SEED, sha(artwork),
                                            renderer=forbid_render)
             self.assertEqual(flag, 'ARTISTIC_NOOP')

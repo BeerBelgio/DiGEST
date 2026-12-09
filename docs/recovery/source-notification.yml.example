@@ -17,7 +17,8 @@ permissions: {}
 jobs:
   notify:
     if: >-
-      (github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted) ||
+      vars.RECOVERY_SOURCE_ENABLED == 'yes' &&
+      ((github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted) ||
       github.event_name == 'release' ||
       (github.repository_id == '1478953693' && github.event_name == 'pull_request_target' &&
        github.event.pull_request.merged) ||
@@ -26,7 +27,7 @@ jobs:
        github.event.workflow_run.head_repository.id == github.event.repository.id) ||
       (github.repository_id != '1478953693' && github.event_name == 'deployment_status' &&
        github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'github-pages' &&
-       (github.event.deployment.ref == 'main' || github.event.deployment.ref == 'refs/heads/main'))
+       (github.event.deployment.ref == 'main' || github.event.deployment.ref == 'refs/heads/main')))
     runs-on: ubuntu-24.04
     timeout-minutes: 3
     environment: recovery-source-notification
