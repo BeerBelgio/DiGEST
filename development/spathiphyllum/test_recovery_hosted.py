@@ -115,6 +115,58 @@ class HostedChain(unittest.TestCase):
             self.assertEqual(render_cycle(store, source, request, lambda: bootstrap(seed, artwork),
                                           PROFILE_SEED, sha(artwork)), (rendered, 'REPLAY'))
 
+    def test_verified_external_contribution_crosses_the_existing_snapshot_contract(self):
+        from adapters import Response
+        from fixture import BASE, commit, pr
+        from recovery_workflow import GitHubProofs, OWNER
+        from snapshot_provider import encode
+        from test_recovery_standing import INDEX
+
+        seed = Path(os.environ['RECOVERY_SEED_FILE']).read_bytes()
+        artwork = Path(os.environ['RECOVERY_SEED_SVG']).read_bytes()
+        authority, pin, catalog = approved(seed)
+        rules, _ = standing(pin)
+        rules = dict(rules, sources={INDEX: ['collaboration']})
+        grant = (rules, sha(encode(rules)))
+        peer = StandingPeer()
+        workflow = GitHubProofs({INDEX: {'project': 'index-html'}}, None, None, None)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data, garden, work = (bare(root, tag) for tag in ('data', 'garden', 'runner'))
+            source = GitFiles(work, str(data), git, 'refs/heads/cycle', (STATE_PATH, SNAPSHOT))
+            store = GitFiles(work, str(garden), git, 'refs/heads/cycle', (RECEIPT, OUTPUT))
+
+            def snapshot(at, notice=None):
+                tip, raw, _ = shadow_cycle(source, seed, authority, pin, peer.rest(), notice, catalog, at,
+                                           standing=grant, signatures=peer.signature, workflow=workflow)
+                return dict(commit=tip, authority=pin, pin=sha(raw), standing=grant[1]), json.loads(raw)
+
+            _, baseline = snapshot(AT)
+            peer.add(C)
+            change = pr(16, LATER, state='closed', merged=True, merged_at=LATER, merge_commit_sha=C,
+                        user={'id': 42}, merged_by={'id': OWNER},
+                        base={'ref':'main', 'repo':{'id':int(INDEX)}},
+                        head={'sha':D, 'repo':{'id':221}}, commits=1)
+            peer.index.prs = [change]
+            def source_pr(repo, route, query):
+                replies = {BASE + '/pulls/16': change, BASE + '/pulls/16/commits': [commit(D)]}
+                return Response(200, replies[route]) if route in replies else None
+
+            peer.index.hook = source_pr
+            request, updated = snapshot(LATER, dict(source=INDEX, kind='collaboration', native='16'))
+            def count_state(document):
+                return {label: {k: v for k, v in meta.items() if k != 'evidence_sha256'}
+                        for label, meta in document['metrics'].items()}
+
+            self.assertEqual(count_state(updated), count_state(baseline))
+            self.assertEqual([p['id'] for p in updated['projects'] if p['collaboration'] is True], ['index-html'])
+            stub = lambda document: (b'<svg/>',)
+            initial = lambda: bootstrap(seed, artwork)
+            render_cycle(store, source, request, initial, PROFILE_SEED, sha(artwork), renderer=stub)
+            self.assertEqual(snapshot(AT2)[0], request)
+            self.assertEqual(render_cycle(store, source, request, initial, PROFILE_SEED, sha(artwork),
+                                          renderer=stub)[1], 'REPLAY')
+
     def test_successor_readback_reconciles_exact_child(self):
         seed = Path(os.environ['RECOVERY_SEED_FILE']).read_bytes()
         a, pin, catalog = approved(seed)

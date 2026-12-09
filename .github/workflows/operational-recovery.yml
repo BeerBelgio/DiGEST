@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: 161f4b37a58d5e4539e0b2dcf1cebea63d62c2e9
+          ref: 94f8117de620ffd2922c3f37a705074a7d63f5aa
           path: .recovery-provider
           persist-credentials: false
       - name: Verify exact heads and install pinned renderer dependencies
@@ -27,8 +27,8 @@ jobs:
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(git -C .recovery-provider rev-parse HEAD)" = 161f4b37a58d5e4539e0b2dcf1cebea63d62c2e9
-          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 6d5091c8f6dfbf05084d3fbeb62dded87d4cba75
+          test "$(git -C .recovery-provider rev-parse HEAD)" = 94f8117de620ffd2922c3f37a705074a7d63f5aa
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 6adaa6f7248ca07cdf987fc75261d5ec5b8ab0da
           python3 -m venv "$RUNNER_TEMP/recovery-venv"
           "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
       - name: Verify exact original public fonts

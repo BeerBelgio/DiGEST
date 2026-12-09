@@ -1,5 +1,6 @@
-# Inert template. Install only after owner authorizes that source integration.
-# Reviewing the target workflow, permissions and event coverage is mandatory.
+# Inert example for INDEX. Install only after owner authorizes that source.
+# Use the approved repository ID and Pages workflow ID from DES.
+# Replace REPLACE_WITH_APPROVED_DES_SHA with the reviewed full Git SHA.
 name: Signal DataBrag
 on:
   push:
@@ -18,54 +19,12 @@ jobs:
   notify:
     if: >-
       vars.RECOVERY_SOURCE_ENABLED == 'yes' &&
-      ((github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted) ||
-      github.event_name == 'release' ||
-      (github.repository_id == '1478953693' && github.event_name == 'pull_request_target' &&
-       github.event.pull_request.merged) ||
-      (github.repository_id != '1478953693' && github.event_name == 'workflow_run' &&
-       github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_branch == 'main' &&
-       github.event.workflow_run.head_repository.id == github.event.repository.id) ||
-      (github.repository_id != '1478953693' && github.event_name == 'deployment_status' &&
-       github.event.deployment_status.state == 'success' && github.event.deployment.environment == 'github-pages' &&
-       (github.event.deployment.ref == 'main' || github.event.deployment.ref == 'refs/heads/main')))
-    runs-on: ubuntu-24.04
-    timeout-minutes: 3
-    environment: recovery-source-notification
-    steps:
-      # No source checkout and no execution of code from the event or PR.
-      - name: Validate source scope and construct bounded notice
-        id: notice
-        env:
-          ALLOWED_SOURCE_ID: ${{ vars.RECOVERY_SOURCE_REPOSITORY_ID }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          test "$GITHUB_REPOSITORY_ID" = "$ALLOWED_SOURCE_ID"
-          [[ "$GITHUB_REPOSITORY_ID" =~ ^[1-9][0-9]{0,19}$ ]]
-          jq -ce --arg event "$GITHUB_EVENT_NAME" --arg repository_id "$GITHUB_REPOSITORY_ID" '
-            (if $event == "push" then {kind:"commit",native:.after}
-             elif $event == "release" then {kind:"release",native:(.release.id|tostring)}
-             elif $event == "pull_request_target" then {kind:"pr",native:(.pull_request.id|tostring)}
-             elif $event == "workflow_run" then {kind:"run",native:(.workflow_run.id|tostring)}
-             elif $event == "deployment_status" then {kind:"pages-head",native:.deployment.sha}
-             else error("unsupported event") end)
-            | select(if (.kind=="commit" or .kind=="pages-head") then (.native|test("^[0-9a-f]{40}$"))
-                     else (.native|test("^[1-9][0-9]{0,19}$")) end)
-            | {ref:"main",inputs:(. + {source:$repository_id})}
-          ' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/recovery-notice.json"
-      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
-        id: app
-        with:
-          client-id: ${{ vars.RECOVERY_INTAKE_CLIENT_ID }}
-          private-key: ${{ secrets.RECOVERY_INTAKE_PRIVATE_KEY }}
-          owner: BeerBelgio
-          repositories: DataBrag
-          permission-actions: write
-      - name: Dispatch to fixed DataBrag workflow
-        env:
-          GH_TOKEN: ${{ steps.app.outputs.token }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          gh api --method POST repos/BeerBelgio/DataBrag/actions/workflows/recovery-intake.yml/dispatches \
-            --input "$RUNNER_TEMP/recovery-notice.json" >/dev/null
+      ((github.event_name == 'push' && !github.event.deleted && !github.event.forced) ||
+       github.event_name == 'release' ||
+       (github.event_name == 'pull_request_target' && github.event.pull_request.merged) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success'))
+    uses: BeerBelgio/Digital-EcoSystem/.github/workflows/recovery-source.yml@REPLACE_WITH_APPROVED_DES_SHA
+    with:
+      repository_id: '1383674086'
+      pages_workflow_id: '365848393'

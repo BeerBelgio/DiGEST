@@ -64,6 +64,25 @@ class Consumer(unittest.TestCase):
         self.assertEqual(self.receive(forward_metadata(self.second), 'd', metadata), ('REPLAY', metadata))
         self.assertEqual(self.calls, 3)
 
+    def test_qualitative_signal_drives_only_the_existing_project_input(self):
+        from .recovery_consumer import artistic_input
+
+        original = decode(self.second, sha(self.second))
+        before = artistic_input(original)
+        candidate = decode(forward_metadata(self.second), sha(forward_metadata(self.second)))
+        target = candidate['projects'][0]['id']
+        candidate['projects'][0]['collaboration'] = True
+        altered = artistic_input(candidate)
+        self.assertEqual(altered['panel'], before['panel'])
+        self.assertEqual(altered['projects'], [(id, state, flag or id == target)
+                                              for id, state, flag in before['projects']])
+        _, baseline = self.receive(self.second, 'a')
+        updated = encode(candidate)
+        status, rendered = self.receive(updated, 'b', baseline)
+        self.assertEqual(status, 'RENDERED')
+        self.assertEqual(self.receive(updated, 'b', rendered), ('REPLAY', rendered))
+        self.assertEqual(self.calls, 2)
+
     def test_stale_mismatched_pin_and_corrupt_svg(self):
         _, good = self.receive(self.first, 'b')
         with self.assertRaises(Blocked):
