@@ -83,7 +83,27 @@ def reopen(root,pin,work_id,worker):
 def regressions():
     names=["test_digest_live","test_digest_store","test_digest_durable","test_digest_recovery",
            "test_digest_confirmation_contract","test_digest_origin","test_e2c_lifecycle","full_d4_gate"]
-    suite=unittest.defaultTestLoader.loadTestsFromNames(names)
-    result=unittest.TextTestRunner(verbosity=2).run(suite)
+    # Fresh subprocesses must import the staged candidate, never the frozen
+    # checkout through cwd or an inherited relative PYTHONPATH.
+    import os,subprocess,sys
+    from pathlib import Path
+    core=Path(d.__file__).resolve().parent
+    original=Path.cwd()
+    paths=os.pathsep.join(map(str,(core,core/"runtime",core/"tests")))
+    with patch.dict(os.environ,{"PYTHONPATH":paths}):
+        try:
+            os.chdir(core)
+            probe=subprocess.check_output([sys.executable,"-B","-c",
+                "import digest_session,digest_store,digest_durable,test_digest_live; "
+                "from pathlib import Path; "
+                "print('\\n'.join(str(Path(m.__file__).resolve()) for m in "
+                "(digest_session,digest_store,digest_durable,test_digest_live)))"],text=True).splitlines()
+            assert probe==[str(core/"digest_session.py"),str(core/"digest_store.py"),
+                           str(core/"digest_durable.py"),str(core/"tests/test_digest_live.py")]
+            print("CORE_CHILD_IMPORT_PIN_PASS",flush=True)
+            suite=unittest.defaultTestLoader.loadTestsFromNames(names)
+            result=unittest.TextTestRunner(verbosity=2).run(suite)
+        finally:
+            os.chdir(original)
     assert result.wasSuccessful() and not result.skipped
     print("CORE_TARGETED_REGRESSION_PASS",result.testsRun,flush=True)
