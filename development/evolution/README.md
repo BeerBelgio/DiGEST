@@ -36,3 +36,15 @@ The static HTML prototype uses measured SVGs, local import, comparison, fit/1:1,
 ## Sequence / owner decisions
 
 A0 measured cap-only → A1 optimize demonstrated bottleneck → artistic approval of composition at larger scale. B0 capability audit → B1 state transition proposal/fixtures → B2 explicit local adapter after owner choice. C0 navigable static study → C1 F4 UX candidate with existing APIs → C2 expose compatible new modes only after A/B gates. A0 and C0 can proceed independently; B1 depends on identity/layout choices, C1 need not wait for B2. Owner chooses large-canvas strategy (fit+pan versus multiple bands), B removal/anchor policy and C checkpoint retention, Workbench navigation and save semantics. No merge or release until accepted.
+
+## Continuation candidate (A1/B1/C1)
+
+A1 compares the exact old occupancy result with packed canopy masks on each identical scene, records private SVG bytes and attribute value inventory, and profiles botanical generation. Successful A0 SVGs must match exact previous SHA-256. Packed storage estimate is not measured peak RSS or a speed claim; the comparison run includes both algorithms and profiler overhead. No production cap or exporter limit changed. n50 remains diagnostic.
+
+B: Centric lab uses a copied function namespace with the existing renderer and original planner, sorted genesis and append-only stable identity order, existing pinned-prefix and previous world. Confirmed B memory lives ONLY in the local server session, explicit confirmation of exact preview; no DurableWork Centric binding yet. Current positions and seeds retained, additions outward, missing/correction/removal HOLD rules, no morphology policy. State changes are documentary. Verified removal holds pending owner choice. No invented history or persistence. A independent. Lab inputs are projections from the exact published snapshot, marked derived tests, never production.
+
+C: optional alternate UI served by the SAME F3 loopback server, old F4 core and original app.js, original UI at /legacy. Explicit draft configuration JSON import/export, comparison, Fit/1:1; real F4 creation/confirmation/open retained; exact selective checkpoint export and previous/current comparison via existing recovery.capture/store.parse. No new archive or automatic retention. Centric local worker isolates the newer runtime from frozen core imports. B state is session-only and resets on restart. C1 historical fork UI and Centric durable adapter remain deferred, no claimed new archive compatibility. Run from branch checkout with an existing compatible Python environment and verified original fonts:
+
+    python -B development/evolution/run_workbench.py --workspace /absolute/empty/test-workspace --provider /absolute/pinned-DataBrag-checkout --reference /absolute/current.json --fonts /absolute/verified-fonts
+
+Provider commit 507a708ea9794ae1be118500c9c772ddd9e7f789, snapshot exact pin above. No automatic download, no writes to root/core, no M5 requirement for hosted smoke. Use separate experimental workspace; no automatic migration.

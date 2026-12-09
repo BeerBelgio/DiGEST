@@ -29,6 +29,7 @@ def main():
     p.add_argument("--snapshot",type=Path,required=True)
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--n",type=int,choices=ROSTER,required=True)
+    p.add_argument("--a1",action="store_true")
     a=p.parse_args()
     root=a.scratch.resolve(); provider=a.provider.resolve(); out=a.out.resolve()
     require(root!=Path(__file__).resolve().parents[2] and root.name=="evolution-scratch","Dedicated disposable checkout only")
@@ -74,6 +75,46 @@ def main():
                 finally:
                     event["seconds"]=round(time.monotonic()-t,3);result["stages"].append(event)
             setattr(module,name,call)
+        if a.a1:
+            import cProfile, pstats, io
+            from collections import Counter
+            from occupancy import packed_metrics
+            old_stage=G.stage32
+            def profile_stage(*args,**kwargs):
+                pr=cProfile.Profile()
+                value=pr.runcall(old_stage,*args,**kwargs)
+                stream=io.StringIO()
+                pstats.Stats(pr,stream=stream).strip_dirs().sort_stats("cumulative").print_stats(18)
+                result["botanical_profile"]=stream.getvalue()
+                return value
+            G.stage32=profile_stage
+            old_metrics=G.C.metrics
+            def compare_metrics(raw,n):
+                t=time.monotonic(); expected=old_metrics(raw,n); old_t=time.monotonic()-t
+                t=time.monotonic(); actual=packed_metrics(G.C,raw,n); new_t=time.monotonic()-t
+                require(actual==expected,"Packed occupancy changed")
+                root=G.C.xml(raw)
+                w=int(root.get("width"))
+                cells=(w//2)*int((352-int(root.get("viewBox").split()[1]))/2)
+                result.setdefault("occupancy_comparisons",[]).append({
+                    "world":root.get("viewBox"),"baseline_seconds":round(old_t,3),
+                    "packed_seconds":round(new_t,3),"equal":True,
+                    "full_canopy_stack_bytes":n*cells,
+                    "packed_canopy_storage_bytes":n*((cells+7)//8),
+                    "result":actual})
+                return actual
+            G.C.metrics=compare_metrics
+            old_export=G.E.export_snapshot_svg
+            def inspect_export(raw,*args,**kwargs):
+                root=G.C.xml(raw)
+                totals=Counter()
+                for e in root.iter():
+                    for k,v in e.attrib.items():
+                        totals[k]+=len(v.encode())
+                result["private_svg_bytes"]=len(raw)
+                result["attribute_value_bytes"]=dict(totals.most_common(12))
+                return old_export(raw,*args,**kwargs)
+            G.E.export_snapshot_svg=inspect_export
         instrument(G,"stage32")
         for name in ("templates","plan","extents","validate_bounds","compose","check_geometry","metrics"): instrument(G.C,name)
         instrument(G.E,"export_snapshot_svg")
@@ -83,6 +124,10 @@ def main():
         require(layout["scale"]==1 and layout["geometry_translation_only"],"Geometry invariant")
         require(all(m["collaboration"] is None and not m["variegation"] for m in mapping),"Unknown collaboration")
         require(layout["canopy_areas_before"]==layout["occupancy"]["areas_px"],"Clipping")
+        if a.a1 and a.n in (12,20,30):
+            expected={12:"e0fd038aa1522b3fbc356a59af604bb9e5f62611b55aabb86ba48ca4df3efa5e",20:"87c29252a421d328c030fd18215713931bf65073385be6b1e69e497e4c042d79",30:"4225dd5ad1118da500ddb89dbe529c4a407609e4c160d9fcfb9a5ee82752f3c0"}
+            require(sha(svg)==expected[a.n],"A0 SVG byte mismatch")
+            result["a0_svg_identical"]=True
         (out/"candidate.svg").write_bytes(svg)
         result.update(status="PASS",svg_sha256=sha(svg),svg_bytes=len(svg),world=layout["world"],
                       occupancy=layout["occupancy"],scale=1,mapping=mapping,display=display)
