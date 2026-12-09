@@ -48,3 +48,7 @@ C: optional alternate UI served by the SAME F3 loopback server, old F4 core and 
     python -B development/evolution/run_workbench.py --workspace /absolute/empty/test-workspace --provider /absolute/pinned-DataBrag-checkout --reference /absolute/current.json --fonts /absolute/verified-fonts
 
 Provider commit 507a708ea9794ae1be118500c9c772ddd9e7f789, snapshot exact pin above. No automatic download, no writes to root/core, no M5 requirement for hosted smoke. Use separate experimental workspace; no automatic migration.
+
+### A1.1 — measured botanical bottleneck
+
+A1 run 48276308510 established exact packed-mask equality and identical A0 SVG bytes at n12/20/30. Profile: branch_path consumes about 73–75% of cumulative stage32 time at n20/30. It scans the entire scene with XPath for each branch. The next isolated experiment builds an index of the exact matching paths once, calls the original branch_path through a lookup-only proxy, verifies the index after rendering, and restores the original function in finally. It compares stage32 SVG bytes and records and requires the same final A0 SVG digest. Timings are paired single runs, not a general benchmark. Only n20/30 rerun for this delta; the earlier B/C and n12 evidence remains valid for unchanged files. No production source modification, no n50 requirement.

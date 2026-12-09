@@ -30,6 +30,7 @@ def main():
     p.add_argument("--out",type=Path,required=True)
     p.add_argument("--n",type=int,choices=ROSTER,required=True)
     p.add_argument("--a1",action="store_true")
+    p.add_argument("--index",action="store_true")
     a=p.parse_args()
     root=a.scratch.resolve(); provider=a.provider.resolve(); out=a.out.resolve()
     require(root!=Path(__file__).resolve().parents[2] and root.name=="evolution-scratch","Dedicated disposable checkout only")
@@ -87,7 +88,16 @@ def main():
                 pstats.Stats(pr,stream=stream).strip_dirs().sort_stats("cumulative").print_stats(18)
                 result["botanical_profile"]=stream.getvalue()
                 return value
-            G.stage32=profile_stage
+            if a.index:
+                from branch_lookup import compare
+                from engine.botanical import growth
+                def indexed_stage(*args,**kwargs):
+                    value,proof=compare(old_stage,growth,*args,**kwargs)
+                    result["branch_index_comparison"]=proof
+                    return value
+                G.stage32=indexed_stage
+            else:
+                G.stage32=profile_stage
             old_metrics=G.C.metrics
             def compare_metrics(raw,n):
                 t=time.monotonic(); expected=old_metrics(raw,n); old_t=time.monotonic()-t

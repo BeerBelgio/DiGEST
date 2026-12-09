@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nuclei: [12, 20, 30, 50]
+        nuclei: [20, 30]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -78,16 +78,7 @@ jobs:
         run: |
           set -eu
           cp runtime/resources/assets/fonts/m-plus-rounded-1c/*.woff2 evolution-scratch/runtime/resources/assets/fonts/m-plus-rounded-1c/
-          "$RUNNER_TEMP/evolution-venv/bin/python" -B development/evolution/scale_probe.py --scratch evolution-scratch --provider evolution-provider --snapshot evolution-reference/snapshots/current.json --n ${{ matrix.nuclei }} --out "$RUNNER_TEMP/evolution-case" --a1
-      - name: Local B transition and real Workbench API smoke (n12 job only)
-        if: matrix.nuclei == 12
-        run: |
-          set -eu
-          PY="$RUNNER_TEMP/evolution-venv/bin/python"
-          EVOLUTION_REFERENCE="$PWD/evolution-reference/snapshots/current.json" PYTHONPATH="$PWD/evolution-provider:$PWD:$PWD/runtime" "$PY" -B -m unittest discover -s development/evolution -p test_centric_lab.py -v
-          mkdir "$RUNNER_TEMP/evolution-works"
-          "$PY" -B development/evolution/run_workbench.py --workspace "$RUNNER_TEMP/evolution-works" --provider "$PWD/evolution-provider" --reference "$PWD/evolution-reference/snapshots/current.json" --fonts "$PWD/runtime/resources/assets/fonts/m-plus-rounded-1c" --check
-          node --check development/evolution/evolution.js
+          "$RUNNER_TEMP/evolution-venv/bin/python" -B development/evolution/scale_probe.py --scratch evolution-scratch --provider evolution-provider --snapshot evolution-reference/snapshots/current.json --n ${{ matrix.nuclei }} --out "$RUNNER_TEMP/evolution-case" --a1 --index
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: evolution-n${{ matrix.nuclei }}
