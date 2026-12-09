@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: 83860941b7809bb1f273b175f484a66f25aafde8
+          ref: c36eee0df8caf137060fd7e764cf83be44d71a37
           path: .recovery-provider
           persist-credentials: false
       - name: Verify exact heads and install pinned renderer dependencies
@@ -27,8 +27,8 @@ jobs:
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(git -C .recovery-provider rev-parse HEAD)" = 83860941b7809bb1f273b175f484a66f25aafde8
-          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 073b25a3bfbaefeb5146e99d97ff0bc032567438
+          test "$(git -C .recovery-provider rev-parse HEAD)" = c36eee0df8caf137060fd7e764cf83be44d71a37
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 48333399e60888f8a7b4b3b2287201c0e794a839
           python3 -m venv "$RUNNER_TEMP/recovery-venv"
           "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
       - name: FIX02 read-only identity and exact real checkpoint probe
