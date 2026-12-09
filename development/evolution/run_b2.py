@@ -12,6 +12,17 @@ PINS={"runtime":"cf4dd2af77b0c86498f50939fae25aa9b1cd221b",
 def git(root,*args):return subprocess.check_output(["git","-C",str(root),*args],text=True).strip()
 def need(ok,msg):
     if not ok:raise ValueError(msg)
+_used=False
+def run(a,operation):
+    """Run one explicit backend operation in an isolated interpreter.
+    The caller owns the workspace and must select the operation. No server,
+    implicit work creation, automatic recovery or retained module reuse.
+    """
+    global _used
+    need(not _used,"Use a fresh interpreter for each runtime")
+    _used=True
+    return _run(a,operation)
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument("--workspace",type=Path,required=True)
@@ -22,6 +33,17 @@ def main():
     p.add_argument("--expected-sha")
     p.add_argument("--expected-work")
     a=p.parse_args()
+    def operation(workspace,worker):
+        import test_durable_centric as test
+        if a.phase=="first":
+            need(not any(workspace.iterdir()),"Fresh workspace required")
+            test.first(workspace,worker)
+        else:
+            need(a.expected_sha and a.expected_work,"Independent reopen authority required")
+            test.reopen(workspace,a.expected_sha,a.expected_work,worker)
+    run(a,operation)
+
+def _run(a,operation):
     provider=a.provider.resolve(strict=True);reference=a.reference.resolve(strict=True)
     need(git(provider,"rev-parse","HEAD")=="507a708ea9794ae1be118500c9c772ddd9e7f789","Provider pin")
     need(not git(provider,"status","--porcelain","--untracked-files=no"),"Dirty provider")
@@ -53,12 +75,7 @@ def main():
             need(result.returncode==0,"Centric worker: "+result.stderr.decode(errors="replace")[-1000:])
             return json.loads(result.stdout)
         c.configure(worker)
-        import test_durable_centric as test
-        if a.phase=="first":
-            need(not any(workspace.iterdir()),"Fresh workspace required")
-            test.first(workspace,worker)
-        else:
-            need(a.expected_sha and a.expected_work,"Independent reopen authority required")
-            test.reopen(workspace,a.expected_sha,a.expected_work,worker)
+        result=operation(workspace,worker)
     launch.verify_package()
+    return result
 if __name__=="__main__":main()

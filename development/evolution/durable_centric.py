@@ -2,6 +2,7 @@
 All API use is explicit. No publication, autosave, automatic restore or fork.
 """
 import copy
+from threading import RLock
 from pathlib import Path
 import digest_session as d
 import digest_store as s
@@ -19,7 +20,7 @@ def check_record(x):
     return x
 class CentricWork:
     def __init__(self,w):
-        self.w=w;self.pending=None
+        self.w=w;self.pending=None;self._lock=RLock()
     @classmethod
     def create(cls,directory):return cls(DurableWork.create_genesis(directory))
     @classmethod
@@ -35,6 +36,9 @@ class CentricWork:
     def status(self):return self.w.status()
     def current(self):return self.w.current()
     def preview(self,inp,*,correction=False):
+        with self._lock:
+            return self._preview(inp,correction=correction)
+    def _preview(self,inp,*,correction=False):
         self.pending=None
         L.need(not self.status()["reconciliation_required"],"Reconcile before preview")
         sess=c.mapping_session(inp,correction);current=self.current()
@@ -48,14 +52,21 @@ class CentricWork:
         self.pending=(out["preview_id"],out["receipt_sha256"],rev(self.w))
         return {"status":"READY",**out}
     def confirm(self,*,preview_id,receipt_sha256):
+        with self._lock:
+            return self._confirm(preview_id,receipt_sha256)
+    def _confirm(self,preview_id,receipt_sha256):
         L.need(self.pending==(preview_id,receipt_sha256,rev(self.w)),"Stale/unreviewed Centric preview")
         approval=self.w.review(preview_id=preview_id,receipt_sha256=receipt_sha256,**rev(self.w))
         self.pending=None
         return self.w.confirm(**approval)
     def reconcile(self):
-        self.pending=None
-        return self.w.reconcile()
+        with self._lock:
+            self.pending=None
+            return self.w.reconcile()
     def checkpoint(self,directory,path,*,expected_archive_sha256):
+        with self._lock:
+            return self._checkpoint(directory,path,expected_archive_sha256)
+    def _checkpoint(self,directory,path,expected_archive_sha256):
         st=self.status()
         L.need(not st["reconciliation_required"] and st["archive_sha256"]==expected_archive_sha256
                and expected_archive_sha256 is not None,"Checkpoint not acknowledged")
@@ -68,10 +79,16 @@ def inspect_history(selected,*,expected_work_id):
     """Read only explicitly selected, independently pinned original D3 archives.
     No directory scan, catalog database or claim of complete history.
     """
-    revisions={}
+    L.need(type(expected_work_id) is str and len(expected_work_id)==32,"Explicit work identity required")
+    revisions={}; common_origin=None; sources=[]
     for path,pin in selected:
         raw=r.read_backup(path,expected_sha256=pin)
-        cur,prev,_=s.parse_envelope(raw)
+        cur,prev,origin=s.parse_envelope(raw)
+        L.need(origin is not None,"Origin-aware checkpoint required")
+        if common_origin is None:common_origin=origin
+        L.need(origin==common_origin,"Conflicting genesis provenance")
+        sources.append({"archive_sha256":pin,"current_revision":cur["revision"],
+                        "previous_revision":None if prev is None else prev["revision"]})
         for x in (prev,cur):
             if x is None:continue
             check_record(x)
@@ -80,12 +97,15 @@ def inspect_history(selected,*,expected_work_id):
             L.need(n not in revisions or revisions[n]==x,"Conflicting historical revision")
             revisions[n]=x
     keys=sorted(revisions)
+    L.need(bool(keys),"Select at least one pinned checkpoint")
     for a,b in zip(keys,keys[1:]):
-        if b==a+1:s.follows(revisions[a],revisions[b])
+        if b==a+1:s.follows(revisions[a],revisions[b],common_origin)
     return {"revisions":{n:revisions[n] for n in keys},
             "gaps":[[a+1,b-1] for a,b in zip(keys,keys[1:]) if b>a+1],
-            "before_first_not_retained":bool(keys and keys[0]>1),
-            "coverage":"SELECTED_ONLY_NOT_EXHAUSTIVE"}
+            "before_first_not_retained":keys[0]>1,
+            "coverage":"SELECTED_ONLY_NOT_EXHAUSTIVE",
+            "origin_sha256":d.digest(d.canonical(common_origin)),
+            "sources":sources}
 def restore(path,destination,*,expected_sha256,expected_work_id,expected_revision,source_retired):
     raw=r.read_backup(path,expected_sha256=expected_sha256)
     cur,_,_=s.parse_envelope(raw);check_record(cur)
@@ -94,3 +114,25 @@ def restore(path,destination,*,expected_sha256,expected_work_id,expected_revisio
     return r.restore_copy(raw,destination,expected_sha256=expected_sha256,
                           expected_work_id=expected_work_id,expected_revision=expected_revision,
                           source_retired=source_retired)
+
+def historical_reference(path,*,expected_sha256,expected_work_id,revision,expected_latest_revision):
+    """Read an exact retained state for comparison or future fork review.
+    No new D1 draft, genesis, migration, approval or write. The selected
+    revision's artistic state and the source work's local revision are distinct.
+    """
+    raw=r.read_backup(path,expected_sha256=expected_sha256)
+    cur,prev,origin=s.parse_envelope(raw)
+    L.need(type(revision) is int and type(expected_latest_revision) is int and
+           cur["revision"]==expected_latest_revision,"Explicit checkpoint revision required")
+    L.need(origin is not None and cur["receipt"]["work_id"]==expected_work_id,"Source identity")
+    selected=next((x for x in (cur,prev) if x is not None and x["revision"]==revision),None)
+    check_record(selected)
+    return {"record":selected,"source_archive_sha256":expected_sha256,
+            "source_work_id":expected_work_id,"source_revision":revision,
+            "source_commit_id":selected["commit_id"],
+            "source_commit_receipt_sha256":selected["commit_receipt_sha256"],
+            "source_session_sha256":d.digest(selected["session"]),
+            "source_svg_sha256":d.digest(selected["svg"]),
+            "source_state_sha256":selected["commit_receipt"]["state_sha256"],
+            "source_origin_sha256":d.digest(d.canonical(origin)),
+            "status":"REFERENCE_ONLY_NOT_FORK","publication_authorized":False}

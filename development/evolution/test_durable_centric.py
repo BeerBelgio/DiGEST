@@ -1,11 +1,12 @@
 """Two distinct runtime processes exercise real Centric and original DurableWork."""
 import copy,json
+from unittest.mock import patch
 from pathlib import Path
 import digest_session as d
 import digest_store as store
 import digest_recovery as recovery
 import centric_session as c
-from durable_centric import CentricWork,inspect_history,restore
+from durable_centric import CentricWork,inspect_history,restore,historical_reference
 
 def reject(fn):
     try:fn()
@@ -78,6 +79,47 @@ def reopen(root,pin,work_id,worker):
     assert z.preview(winner["input"])["status"]=="NOOP"
     h=inspect_history([(root/"r1.json",r1),(root/"r3.json",r3)],expected_work_id=work_id)
     assert list(h["revisions"])==[1,2,3] and h["revisions"][3]==winner
+    # Deliberately retain R1 and R5 only: R5 archive contains R4/R5, not R2/R3.
+    # R2/R3 test backups already exist, but are not part of this selection.
+    current=winner
+    for revision in (4,5):
+        data=copy.deepcopy(current["input"]);data["metrics"]["COMMITS"]["value"]+=1
+        current=confirm(z,z.preview(data));assert current["revision"]==revision
+    r5=z.status()["archive_sha256"]
+    z.checkpoint(target,root/"r5.json",expected_archive_sha256=r5)
+    before=(target/"live.json").read_bytes()
+    with patch.object(c,"_worker",side_effect=AssertionError("History must not render")):
+        sparse=inspect_history([(root/"r5.json",r5),(root/"r1.json",r1)],expected_work_id=work_id)
+        assert list(sparse["revisions"])==[1,4,5] and sparse["gaps"]==[[2,3]]
+        assert sparse["coverage"]=="SELECTED_ONLY_NOT_EXHAUSTIVE"
+        assert not sparse["before_first_not_retained"] and sparse["revisions"][1]["revision"]==1
+        tail=inspect_history([(root/"r5.json",r5)],expected_work_id=work_id)
+        assert tail["before_first_not_retained"] and not tail["gaps"]
+        old=historical_reference(root/"r5.json",expected_sha256=r5,expected_work_id=work_id,
+                                 revision=4,expected_latest_revision=5)
+        assert old["record"]==tail["revisions"][4]
+        assert old["source_svg_sha256"]==d.digest(old["record"]["svg"])
+        assert old["status"]=="REFERENCE_ONLY_NOT_FORK" and old["publication_authorized"] is False
+        reject(lambda:historical_reference(root/"r5.json",expected_sha256=r5,expected_work_id=work_id,
+                                           revision=3,expected_latest_revision=5))
+        reject(lambda:historical_reference(root/"r5.json",expected_sha256=r5,expected_work_id=work_id,
+                                           revision=4,expected_latest_revision=4))
+        reject(lambda:inspect_history([],expected_work_id=work_id))
+        reject(lambda:inspect_history([(root/"r1.json",r5)],expected_work_id=work_id))
+        reject(lambda:inspect_history([(root/"r5.json",r5)],expected_work_id="0"*32))
+        assert before==(target/"live.json").read_bytes()
+    # Durable correction / missing / replay qualification.
+    missing=copy.deepcopy(current["input"]);missing["metrics"]["COMMITS"]["value"]=None
+    assert z.preview(missing)["status"]=="HOLD"
+    corrected=copy.deepcopy(current["input"]);corrected["metrics"]["COMMITS"]["value"]-=1
+    assert z.preview(corrected)["status"]=="HOLD"
+    pending=z.preview(corrected,correction=True);assert pending["status"]=="READY"
+    assert before==(target/"live.json").read_bytes()
+    fixed=confirm(z,pending);assert fixed["revision"]==6
+    assert fixed["state"]["positions"]==current["state"]["positions"] and fixed["state"]["seeds"]==current["state"]["seeds"]
+    assert z.preview(corrected)["status"]=="NOOP"
+    reject(lambda:confirm(z,pending))
+    print("B2_C1_SPARSE_HISTORY_CORRECTION_PASS",flush=True)
     # F4 stateless work still uses its original D1/D2/D3 route in the overlay.
     import f2_server as f2
     libroot=root/"legacy";libroot.mkdir();lib=f2.Library(libroot)
