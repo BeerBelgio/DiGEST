@@ -9,6 +9,7 @@ from memory import require
 from operational_snapshot import parse
 from recovery_git import GitFiles, github_workspace, sealed, unseal
 from recovery_operational import FC08_COMMIT, FC08_PIN, SNAPSHOT, STATE_PATH, STORAGE, oid, read_state, validate_snapshot
+from recovery_standing import configured, now
 from snapshot_provider import encode, fields, hex64, sha
 from .recovery_consumer import Accepted, artistic_input, receive
 from .recovery_publisher import SVG, promote_exact
@@ -33,14 +34,19 @@ def trusted_context(e, event, mode):
             e.get('RECOVERY_RENDER_SENDER_ID') == str(event['sender']['id']),
             'render is paused or outside trusted main')
     selected = event['inputs']
-    fields(selected, 'commit pin authority')
+    fields(selected, 'commit pin authority standing' if 'standing' in selected else 'commit pin authority')
     require(selected['authority'] == e.get('RECOVERY_AUTHORITY_SHA256'), 'independent authority pin')
+    standing = configured(e, selected['authority'], now())
+    require(selected.get('standing', '') == (standing[1] if standing else ''), 'independent standing pin')
     return selected
 
 
 def restore(files):
     state = unseal(files[RECEIPT])
-    fields(state, 'authority source snapshot receipt receipt_pin svg_pin profile')
+    base = 'authority source snapshot receipt receipt_pin svg_pin profile'
+    fields(state, base + ' standing' if 'standing' in state else base)
+    if state.get('standing'):
+        hex64(state['standing'])
     fields(state['profile'], 'expected before')
     oid(state['profile']['expected'])
     oid(state['source'])
@@ -72,8 +78,8 @@ def input_snapshot(source, request):
     tip, files = source.current()
     require(tip == request['commit'] and files is not None, 'superseded DataBrag storage')
     state = read_state(files)
-    require((state['authority'], state['snapshot']) ==
-            (request['authority'], request['pin']), 'DataBrag handoff drift')
+    require((state['authority'], state['snapshot'], state.get('standing', '')) ==
+            (request['authority'], request['pin'], request.get('standing', '')), 'DataBrag handoff drift')
     return files[SNAPSHOT]
 
 
@@ -83,19 +89,24 @@ def render_production(doc):
     return renderer._render_doc(doc, centric=True, profile=renderer.E._ReviewProfile.PRODUCTION)
 
 
-def render_cycle(store, source, request, first_candidate, profile_head, profile_pin, renderer=render_production):
+def render_cycle(store, source, request, first_candidate, profile_head, profile_pin, renderer=render_production,
+                 before_save=None):
     raw = input_snapshot(source, request)
     head, files = store.current()
+    standing = request.get('standing', '')
     if files:
         prior, last = restore(files)
+        require(standing or not prior.get('standing'), 'standing authority revoked; last-good held')
         require(profile_pin in (prior['profile']['before'], prior['svg_pin']), 'profile artwork drift')
         if prior['snapshot'] == request['pin']:
             # Neither a newer storage commit nor reapproval of the same
             # independently verified bytes requires recomputing the artwork.
             require(sha(raw) == prior['snapshot'], 'snapshot drift')
-            if prior['authority'] != request['authority']:
+            if (prior['authority'], prior.get('standing', '')) != (request['authority'], standing):
                 require(source.head() == request['commit'], 'authority superseded during replay')
-                updated = {**files, RECEIPT: sealed(dict(prior, authority=request['authority']))}
+                updated = {**files, RECEIPT: sealed(dict(prior, authority=request['authority'], standing=standing))}
+                if before_save is not None:
+                    before_save()
                 head = store.save(head, updated)
             return head, 'REPLAY'
     else:
@@ -105,12 +116,14 @@ def render_cycle(store, source, request, first_candidate, profile_head, profile_
                               last_good_pin=last.pin, renderer=renderer, validator=validate_snapshot,
                               receipt_schema=RECEIPT_SCHEMA)
     binding = dict(expected=profile_head, before=profile_pin)
-    record = dict(authority=request['authority'], source=request['commit'], snapshot=request['pin'],
+    record = dict(authority=request['authority'], standing=standing, source=request['commit'], snapshot=request['pin'],
                   receipt=json.loads(candidate.receipt), receipt_pin=candidate.pin,
                   svg_pin=sha(candidate.svg), profile=binding)
     result = {RECEIPT: sealed(record), OUTPUT: candidate.svg}
     restore(result)
     require(source.head() == request['commit'], 'source advanced before render readback')
+    if before_save is not None:
+        before_save()
     return store.save(head, result), flag
 
 
@@ -154,8 +167,12 @@ def main(mode):
     event = json.loads(Path(e['GITHUB_EVENT_PATH']).read_bytes())
     if mode == 'rollback':
         return rollback(e, event)
-    request = trusted_context(e, event,
-                              ('shadow', 'live') if mode == 'render' else ('live',))
+    allowed_modes = ('shadow', 'live') if mode == 'render' else ('live',)
+    request = trusted_context(e, event, allowed_modes)
+
+    def before_save():
+        require(trusted_context(e, event, allowed_modes) == request, 'standing authority changed')
+
     require(mode in ('render', 'publish'), 'invalid mode')
     with github_workspace('BeerBelgio/DataBrag') as (dw, du, dg):
         source = GitFiles(dw, du, dg, STORAGE, (STATE_PATH, SNAPSHOT))
@@ -170,7 +187,7 @@ def main(mode):
                         _, artwork = profile_version(pw, pu, pg, seed=True)
                         return bootstrap(seed, artwork)
 
-                    head, state = render_cycle(store, source, request, first, profile_head, sha(profile_bytes))
+                    head, state = render_cycle(store, source, request, first, profile_head, sha(profile_bytes), before_save=before_save)
                     with open(e['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
                         print('render_head=' + head, file=stream)
                     print(state)
@@ -184,7 +201,8 @@ def main(mode):
                     head, files = store.current()
                     require(head == e.get('RECOVERY_RENDER_HEAD') and files is not None, 'render state changed')
                     state, candidate = restore(files)
-                    require((state['authority'], state['snapshot']) == (request['authority'], request['pin']),
+                    require((state['authority'], state['snapshot'], state.get('standing', '')) ==
+                            (request['authority'], request['pin'], request.get('standing', '')),
                             'publication request mismatch')
                     if sha(profile_bytes) == state['svg_pin']:
                         print('SVG_NOOP')
@@ -192,6 +210,7 @@ def main(mode):
                     require(profile_head == state['profile']['expected'], 'profile moved; reconcile')
                     require(source.head() == request['commit'] and store.head() == head and
                             public.head() == public_head, 'source moved before publish')
+                    before_save()
                     status, _ = promote_exact(pw, pu, pg, 'refs/heads/main', profile_head,
                                               state['profile']['before'], candidate.svg, state['svg_pin'])
                     print(status)

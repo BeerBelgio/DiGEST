@@ -5,6 +5,7 @@ on:
       commit: {type: string, default: ''}
       pin: {type: string, default: ''}
       authority: {type: string, default: ''}
+      standing: {type: string, default: ''}
 permissions: {}
 concurrency:
   group: digest-recovery
@@ -77,12 +78,15 @@ jobs:
           RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
           RECOVERY_RENDER_SENDER_ID: ${{ vars.RECOVERY_RENDER_SENDER_ID }}
           RECOVERY_AUTHORITY_SHA256: ${{ vars.RECOVERY_AUTHORITY_SHA256 }}
+          RECOVERY_STANDING_ENABLED: ${{ vars.RECOVERY_STANDING_ENABLED }}
+          RECOVERY_STANDING_B64: ${{ vars.RECOVERY_STANDING_B64 }}
+          RECOVERY_STANDING_SHA256: ${{ vars.RECOVERY_STANDING_SHA256 }}
           RECOVERY_MODE: ${{ vars.RECOVERY_MODE }}
           RECOVERY_ALLOW_LIVE: ${{ vars.RECOVERY_ALLOW_LIVE }}
         run: PYTHONPATH="$PWD/.recovery-provider:$PWD/runtime:$PWD" "$RUNNER_TEMP/recovery-venv/bin/python" -B -m development.spathiphyllum.recovery_hosted render
   publish:
     needs: render
-    if: vars.RECOVERY_MODE == 'live' && vars.RECOVERY_ALLOW_LIVE == 'yes' && needs.render.outputs.head != ''
+    if: vars.RECOVERY_MODE == 'live' && vars.RECOVERY_ALLOW_LIVE == 'yes' && vars.RECOVERY_STANDING_ENABLED == 'yes' && needs.render.outputs.head != ''
     runs-on: ubuntu-24.04
     timeout-minutes: 6
     environment: recovery-profile
@@ -122,6 +126,9 @@ jobs:
           RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
           RECOVERY_RENDER_SENDER_ID: ${{ vars.RECOVERY_RENDER_SENDER_ID }}
           RECOVERY_AUTHORITY_SHA256: ${{ vars.RECOVERY_AUTHORITY_SHA256 }}
+          RECOVERY_STANDING_ENABLED: ${{ vars.RECOVERY_STANDING_ENABLED }}
+          RECOVERY_STANDING_B64: ${{ vars.RECOVERY_STANDING_B64 }}
+          RECOVERY_STANDING_SHA256: ${{ vars.RECOVERY_STANDING_SHA256 }}
           RECOVERY_MODE: ${{ vars.RECOVERY_MODE }}
           RECOVERY_ALLOW_LIVE: ${{ vars.RECOVERY_ALLOW_LIVE }}
         run: PYTHONPATH="$PWD/.recovery-provider:$PWD" python3 -B -m development.spathiphyllum.recovery_hosted publish

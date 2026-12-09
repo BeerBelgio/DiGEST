@@ -12,6 +12,7 @@ from recovery_operational import FC08_PIN, SNAPSHOT, STATE_PATH
 from snapshot_output import git
 from snapshot_provider import sha
 from test_recovery_operational import approved, bare, Sources, AT, LATER
+from test_recovery_standing import AT2, C, D, StandingPeer, collect, notice, standing
 from .recovery_hosted import (bootstrap, input_snapshot, render_cycle, restore, OUTPUT, RECEIPT, PROFILE_SEED, render_production)
 
 
@@ -79,6 +80,40 @@ class HostedChain(unittest.TestCase):
             state, kept = restore(store.read(next_head))
             self.assertEqual(kept.svg, previous.svg)
             self.assertNotEqual(state['receipt']['processed'], state['receipt']['represented'])
+
+    def test_same_standing_grant_flows_through_two_successive_outputs(self):
+        seed = Path(os.environ['RECOVERY_SEED_FILE']).read_bytes()
+        artwork = Path(os.environ['RECOVERY_SEED_SVG']).read_bytes()
+        _, migration_pin, _ = approved(seed)
+        rules = standing(migration_pin)
+        peer = StandingPeer()
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data, garden = (str(bare(root, name)) for name in ('data', 'garden'))
+            work = bare(root, 'first')
+            source = GitFiles(work, data, git, 'refs/heads/cycle', (STATE_PATH, SNAPSHOT))
+            store = GitFiles(work, garden, git, 'refs/heads/cycle', (RECEIPT, OUTPUT))
+            collect(source, seed, peer, AT, standing_args=rules)
+            previous = None
+            for oid, at in ((C, LATER), (D, AT2)):
+                peer.add(oid)
+                tip, raw, state = collect(source, seed, peer, at, notice=notice(oid), standing_args=rules)
+                request = dict(commit=tip, authority=state['authority'], pin=sha(raw), standing=rules[1])
+                with self.assertRaisesRegex(Blocked, 'handoff drift'):
+                    input_snapshot(source, dict(request, standing='9'*64))
+                rendered, flag = render_cycle(store, source, request, lambda: bootstrap(seed, artwork),
+                                              PROFILE_SEED, sha(artwork))
+                self.assertEqual(flag, 'RENDERED')
+                stored, candidate = restore(store.read(rendered))
+                self.assertEqual(stored['standing'], rules[1])
+                self.assertNotEqual(candidate.svg, previous)
+                previous = candidate.svg
+                if oid == C:
+                    fresh = bare(root, 'second')
+                    source = GitFiles(fresh, data, git, 'refs/heads/cycle', (STATE_PATH, SNAPSHOT))
+                    store = GitFiles(fresh, garden, git, 'refs/heads/cycle', (RECEIPT, OUTPUT))
+            self.assertEqual(render_cycle(store, source, request, lambda: bootstrap(seed, artwork),
+                                          PROFILE_SEED, sha(artwork)), (rendered, 'REPLAY'))
 
     def test_successor_readback_reconciles_exact_child(self):
         seed = Path(os.environ['RECOVERY_SEED_FILE']).read_bytes()
