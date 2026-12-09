@@ -66,13 +66,25 @@ def cycle(stage, root):
 
     raw, decisions = qualification_step(stage, seed, prior['decisions'])
     pin = sha(raw)
+    intent = dict(synthetic=True, prior=prior, candidate=raw.hex(), pin=pin, decisions=decisions)
+    pending = state.save(checkpoint, intent)
     candidate = writer.prepare(work, str(outputs), prior['head'], prior['pin'], raw, pin)
     require(writer.publish(work, str(outputs), prior['head'], candidate, prior['pin'],
                            raw, pin) == 'UPDATED', 'expected successor')
-    # Treat a missing handoff after CAS as a reconciliation on the current ref.
-    recovered = reconcile_output(writer, work, str(outputs), prior['head'], raw, pin)
+    # Simulate the publisher's process disappearing after output CAS. The
+    # replacement holds only the persisted intent and the output repository.
+    recovery = directory(root, 'recover-' + str(stage))
+    git(recovery, 'init', '--bare')
+    state = SyntheticStorage(recovery, journals)
+    saved_intent = state.load(state.head())
+    require(saved_intent == intent and state.head() == pending, 'persistent intent drift')
+    prior = saved_intent['prior']
+    raw = bytes.fromhex(saved_intent['candidate'])
+    pin = saved_intent['pin']
+    writer = _Writer(REF, git)
+    recovered = reconcile_output(writer, recovery, str(outputs), prior['head'], raw, pin)
     require(recovered == candidate, 'lost handoff reconciliation')
-    readback, _ = writer.read(work, str(outputs), recovered, pin)
+    readback, _ = writer.read(recovery, str(outputs), recovered, pin)
     flag, rendered = receive(readback, pin, recovered, last_good=artwork, last_good_pin=artwork.pin)
     require(flag == 'RENDERED', 'changed artistic input')
     if stage == 2:
@@ -90,9 +102,9 @@ def cycle(stage, root):
     require(flag == 'PUBLISHED_SYNTHETIC', 'conditional promotion')
     require(git(target, 'diff-tree', '-r', '--name-only', prior['profile'], profile) ==
             (SVG+'\n').encode(), 'profile delta')
-    saved = dict(synthetic=True, decisions=decisions, head=recovered, pin=pin,
+    saved = dict(synthetic=True, decisions=saved_intent['decisions'], head=recovered, pin=pin,
                  candidate_pin=rendered.pin, profile=profile)
-    tip = state.save(checkpoint, saved)
+    tip = state.save(pending, saved)
     require(state.save(tip, saved) == tip, 'state replay')
     require(receive(raw, pin, candidate, last_good=rendered, last_good_pin=rendered.pin) ==
             ('REPLAY', rendered), 'consumer replay')
