@@ -1,0 +1,30 @@
+# Inert example for INDEX. Install only after owner authorizes that source.
+# Use the approved repository ID and Pages workflow ID from DES.
+# Replace REPLACE_WITH_APPROVED_DES_SHA with the reviewed full Git SHA.
+name: Signal DataBrag
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published, edited, deleted]
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+  workflow_run:
+    workflows: ['pages-build-deployment']
+    types: [completed]
+  deployment_status:
+permissions: {}
+jobs:
+  notify:
+    if: >-
+      vars.RECOVERY_SOURCE_ENABLED == 'yes' &&
+      ((github.event_name == 'push' && !github.event.deleted && !github.event.forced) ||
+       github.event_name == 'release' ||
+       (github.event_name == 'pull_request_target' && github.event.pull_request.merged) ||
+       (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success') ||
+       (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success'))
+    uses: BeerBelgio/Digital-EcoSystem/.github/workflows/recovery-source.yml@REPLACE_WITH_APPROVED_DES_SHA
+    with:
+      repository_id: '1383674086'
+      pages_workflow_id: '365848393'
