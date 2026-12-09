@@ -1,0 +1,157 @@
+name: Operational Recovery hosted qualification
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  first:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/operational-recovery'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
+          path: .recovery-provider
+          persist-credentials: false
+      - name: Verify exact heads and install pinned renderer dependencies
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$SHA"
+          test "$(git -C .recovery-provider rev-parse HEAD)" = 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 45f419e441c36a549d60498aacf3c4ee54a4b6c6
+          python3 -m venv "$RUNNER_TEMP/recovery-venv"
+          "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Verify exact original public fonts
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          root = pathlib.Path('runtime/resources/assets/fonts/m-plus-rounded-1c')
+          m = json.loads((root / 'manifest.json').read_bytes())
+          assert m['source_repository'] == 'BeerBelgio/beerbelgio.github.io'
+          assert m['source_commit'] == 'a2a6a2d7c5c3f94375ee62a907effc1a64e171bd'
+          assert m['source_path'] == 'assets/fonts/m-plus-rounded-1c'
+          base = 'https://raw.githubusercontent.com/BeerBelgio/beerbelgio.github.io/a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/assets/fonts/m-plus-rounded-1c/'
+          names = {'m-plus-rounded-1c-latin-'+str(w)+'-normal.woff2' for w in (100,300,400,500,700,800,900)}
+          assert set(m['files']) == names | {'OFL.txt'}
+          for name, info in m['files'].items():
+              p = root / name
+              if p.exists():
+                  data = p.read_bytes()
+              else:
+                  assert name in names
+                  with urllib.request.urlopen(base+name, timeout=30) as r:
+                      data = r.read(info['bytes']+1)
+              assert len(data) == info['bytes']
+              assert hashlib.sha256(data).hexdigest() == info['sha256']
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest() == info['git_blob']
+              if not p.exists():
+                  p.write_bytes(data)
+          print('7/7 font binaries and OFL verified')
+          PY
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 507a708ea9794ae1be118500c9c772ddd9e7f789
+          path: .fc08-original-validator
+          persist-credentials: false
+      - name: Verify accepted public seed compatibility
+        run: |
+          set -eu
+          test "$(git -C .fc08-original-validator rev-parse HEAD^{tree})" = e1b06442f6afa6546e62aba9c2cd9e97e66e24fd
+          git init --bare "$RUNNER_TEMP/fc08-public-seed"
+          git -C "$RUNNER_TEMP/fc08-public-seed" -c http.followRedirects=false fetch --depth=1 --no-tags https://github.com/BeerBelgio/DataBrag.git 9f47a9f9501ab21c8c95ffa9a47f66f31158ca64
+          test "$(git -C "$RUNNER_TEMP/fc08-public-seed" rev-parse FETCH_HEAD^{tree})" = c3cb128b17044eaa07874ea02782e7c0f986bbf0
+          git -C "$RUNNER_TEMP/fc08-public-seed" show FETCH_HEAD:snapshots/current.json > "$RUNNER_TEMP/public-seed.json"
+          PYTHONPATH="$PWD/.fc08-original-validator:$PWD/runtime:$PWD" "$RUNNER_TEMP/recovery-venv/bin/python" -B - "$RUNNER_TEMP/public-seed.json" <<'PY'
+          import sys
+          from pathlib import Path
+          from development.spathiphyllum.information_provider import validate_informational
+          validate_informational(Path(sys.argv[1]).read_bytes(), 'c03474f2111219fc9a6cf46559047a09f50aaaf38af7ad8b8638cfa70c5ef079')
+          PY
+      - name: Consumer negatives and first complete synthetic transition
+        run: |
+          set -eu
+          export PYTHONPATH="$PWD/.recovery-provider:$PWD/runtime:$PWD"
+          PY="$RUNNER_TEMP/recovery-venv/bin/python"
+          "$PY" -B -m unittest -v development.spathiphyllum.test_recovery_consumer
+          "$PY" -B -m development.spathiphyllum.qualify_recovery 1 "$RUNNER_TEMP/recovery-state"
+          # The transport contains only synthetic Git objects and test output.
+          tar -cf "$RUNNER_TEMP/synthetic-state.tar" -C "$RUNNER_TEMP/recovery-state" journal snapshots profile last-good.json last-good.svg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: recovery-synthetic-state
+          path: ${{ runner.temp }}/synthetic-state.tar
+          if-no-files-found: error
+          retention-days: 1
+  resume:
+    needs: first
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
+          path: .recovery-provider
+          persist-credentials: false
+      - name: Verify exact heads and install pinned renderer dependencies
+        env:
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "$SHA"
+          test "$(git -C .recovery-provider rev-parse HEAD)" = 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 45f419e441c36a549d60498aacf3c4ee54a4b6c6
+          python3 -m venv "$RUNNER_TEMP/recovery-venv"
+          "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Verify exact original public fonts
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          root = pathlib.Path('runtime/resources/assets/fonts/m-plus-rounded-1c')
+          m = json.loads((root / 'manifest.json').read_bytes())
+          assert m['source_repository'] == 'BeerBelgio/beerbelgio.github.io'
+          assert m['source_commit'] == 'a2a6a2d7c5c3f94375ee62a907effc1a64e171bd'
+          assert m['source_path'] == 'assets/fonts/m-plus-rounded-1c'
+          base = 'https://raw.githubusercontent.com/BeerBelgio/beerbelgio.github.io/a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/assets/fonts/m-plus-rounded-1c/'
+          names = {'m-plus-rounded-1c-latin-'+str(w)+'-normal.woff2' for w in (100,300,400,500,700,800,900)}
+          assert set(m['files']) == names | {'OFL.txt'}
+          for name, info in m['files'].items():
+              p = root / name
+              if p.exists():
+                  data = p.read_bytes()
+              else:
+                  assert name in names
+                  with urllib.request.urlopen(base+name, timeout=30) as r:
+                      data = r.read(info['bytes']+1)
+              assert len(data) == info['bytes']
+              assert hashlib.sha256(data).hexdigest() == info['sha256']
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest() == info['git_blob']
+              if not p.exists():
+                  p.write_bytes(data)
+          print('7/7 font binaries and OFL verified')
+          PY
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: recovery-synthetic-state
+          path: ${{ runner.temp }}/transport
+      - name: Reload Git checkpoint and qualify the second transition
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/recovery-state"
+          tar --extract --file "$RUNNER_TEMP/transport/synthetic-state.tar" --directory "$RUNNER_TEMP/recovery-state" --no-same-owner --no-same-permissions
+          PYTHONPATH="$PWD/.recovery-provider:$PWD/runtime:$PWD" "$RUNNER_TEMP/recovery-venv/bin/python" -B -m development.spathiphyllum.qualify_recovery 2 "$RUNNER_TEMP/recovery-state"
