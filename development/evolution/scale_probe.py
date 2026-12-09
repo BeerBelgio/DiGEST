@@ -1,0 +1,100 @@
+"""Isolated exploration only; never import the production consumer or write a ref."""
+import argparse
+import hashlib
+import json
+import os
+from pathlib import Path
+import resource
+import subprocess
+import sys
+import time
+import traceback
+
+BASE="d0ac926449d7b5fc25cdcab097c3a8a0f8a5fb58"
+TREE="0cf87d301d2566fdf806dba65c2d8960f2bca271"
+SNAPSHOT="c03474f2111219fc9a6cf46559047a09f50aaaf38af7ad8b8638cfa70c5ef079"
+PROVIDER="507a708ea9794ae1be118500c9c772ddd9e7f789"
+ROSTER=(12,20,30,50)
+def require(ok,msg):
+    if not ok: raise ValueError(msg)
+def sha(b): return hashlib.sha256(b).hexdigest()
+def write_json(path,doc):
+    path.write_text(json.dumps(doc,indent=2,sort_keys=True,allow_nan=False)+"\n")
+def git(root,*args):
+    return subprocess.check_output(["git","-C",str(root),*args],text=True).strip()
+def main():
+    p=argparse.ArgumentParser()
+    p.add_argument("--scratch",type=Path,required=True)
+    p.add_argument("--provider",type=Path,required=True)
+    p.add_argument("--snapshot",type=Path,required=True)
+    p.add_argument("--out",type=Path,required=True)
+    p.add_argument("--n",type=int,choices=ROSTER,required=True)
+    a=p.parse_args()
+    root=a.scratch.resolve(); provider=a.provider.resolve(); out=a.out.resolve()
+    require(root!=Path(__file__).resolve().parents[2] and root.name=="evolution-scratch","Dedicated disposable checkout only")
+    require(git(root,"rev-parse","HEAD")==BASE and git(root,"rev-parse","HEAD^{tree}")==TREE,"Scratch pin")
+    require(not git(root,"status","--porcelain","--untracked-files=no"),"Dirty scratch")
+    require(git(provider,"rev-parse","HEAD")==PROVIDER,"Provider pin")
+    raw=a.snapshot.read_bytes(); require(len(raw)==5786 and sha(raw)==SNAPSHOT,"Public reference bytes")
+    sys.path[:0]=[str(root),str(provider),str(root/"runtime")]
+    from development.spathiphyllum import information_provider as I
+    doc=I.validate_informational(raw,SNAPSHOT)
+    # This is not a databrag-snapshot envelope: reuse only the drawing input.
+    rows=list(doc["projects"])+[{"id":f"zz-evolution-lab-{i:03d}","state":"ACTIVE","collaboration":None}
+                                for i in range(1,a.n-len(doc["projects"])+1)]
+    metrics={k:{"value":v["value"],"mode":v["mode"]} for k,v in doc["metrics"].items()}
+    metrics["PROJECTS"]["value"]=a.n
+    lab={"schema":"digest-evolution-input/0.1","kind":"DERIVED_TEST_NOT_LIVE",
+         "reference_sha256":SNAPSHOT,"projects":rows,"metrics":metrics}
+    out.mkdir(parents=True,exist_ok=False)
+    write_json(out/"input.json",lab)
+    source=root/"development/spathiphyllum/snapshot_garden.py"
+    original=source.read_bytes()
+    marker=b"MAX_NUCLEI = 12  # bounded review capacity, not a catalog rule"
+    require(original.count(marker)==1,"Capacity anchor")
+    if a.n>12:
+        source.write_bytes(original.replace(marker,b"MAX_NUCLEI = 50  # isolated evolution experiment"))
+    result={"n":a.n,"status":"FAIL","source":"DERIVED_TEST_NOT_LIVE","baseline":BASE,
+            "reference_sha256":SNAPSHOT,"capacity_only":a.n>12,"production_authorized":False,
+            "artistic_acceptance":False,"stages":[]}
+    start=time.monotonic()
+    try:
+        from development.spathiphyllum import snapshot_garden as G
+        # Observability only: wrappers call original functions with identical arguments.
+        def instrument(module,name):
+            fn=getattr(module,name)
+            def call(*args,**kwargs):
+                t=time.monotonic()
+                event={"stage":name,"status":"FAIL"}
+                try:
+                    v=fn(*args,**kwargs);event["status"]="PASS"
+                    if name=="extents":result["world"]=list(v)
+                    if name=="metrics":result["occupancy_last"]=v
+                    return v
+                finally:
+                    event["seconds"]=round(time.monotonic()-t,3);result["stages"].append(event)
+            setattr(module,name,call)
+        instrument(G,"stage32")
+        for name in ("templates","plan","extents","validate_bounds","compose","check_geometry","metrics"): instrument(G.C,name)
+        instrument(G.E,"export_snapshot_svg")
+        svg,mapping,display,layout=G.render_doc({"synthetic":True,"policy":"EVOLUTION-LAB/1",
+                                                "projects":rows,"metrics":metrics})
+        require(len(mapping)==a.n and len({m["seed"] for m in mapping})==a.n,"Identity inventory")
+        require(layout["scale"]==1 and layout["geometry_translation_only"],"Geometry invariant")
+        require(all(m["collaboration"] is None and not m["variegation"] for m in mapping),"Unknown collaboration")
+        require(layout["canopy_areas_before"]==layout["occupancy"]["areas_px"],"Clipping")
+        (out/"candidate.svg").write_bytes(svg)
+        result.update(status="PASS",svg_sha256=sha(svg),svg_bytes=len(svg),world=layout["world"],
+                      occupancy=layout["occupancy"],scale=1,mapping=mapping,display=display)
+    except Exception as e:
+        result.update(error=f"{type(e).__name__}: {e}",trace=traceback.format_exc(limit=5))
+    finally:
+        source.write_bytes(original)
+        result["seconds"]=round(time.monotonic()-start,3)
+        result["peak_rss_kib"]=resource.getrusage(resource.RUSAGE_SELF).ru_maxrss
+        require(not git(root,"status","--porcelain","--untracked-files=no"),"Scratch restoration failed")
+        write_json(out/"result.json",result)
+        print(json.dumps({k:v for k,v in result.items() if k not in ("mapping","occupancy_last","trace")},sort_keys=True),flush=True)
+    # An exploratory failure is a recorded measurement, not a passing renderer.
+    # Infrastructure errors (before result.json) still fail the workflow.
+if __name__=="__main__": main()

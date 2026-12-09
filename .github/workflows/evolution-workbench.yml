@@ -1,0 +1,117 @@
+name: Evolution / Workbench exploration
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: read
+jobs:
+  scale:
+    if: github.event.pull_request.draft && github.head_ref == 'evolution/workbench' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        nuclei: [12, 20, 30, 50]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: d0ac926449d7b5fc25cdcab097c3a8a0f8a5fb58
+          path: evolution-scratch
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 507a708ea9794ae1be118500c9c772ddd9e7f789
+          path: evolution-provider
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 9f47a9f9501ab21c8c95ffa9a47f66f31158ca64
+          path: evolution-reference
+          persist-credentials: false
+      - name: Check isolated source and dependency setup
+        run: |
+          set -eu
+          test "$(git -C evolution-reference rev-parse HEAD)" = 9f47a9f9501ab21c8c95ffa9a47f66f31158ca64
+          test "$(git -C evolution-reference rev-parse HEAD^{tree})" = c3cb128b17044eaa07874ea02782e7c0f986bbf0
+          test "$(git -C evolution-scratch rev-parse HEAD)" = d0ac926449d7b5fc25cdcab097c3a8a0f8a5fb58
+          git ls-tree -r HEAD -- runtime application development/spathiphyllum requirements.txt > "$RUNNER_TEMP/head"
+          git -C evolution-scratch ls-tree -r HEAD -- runtime application development/spathiphyllum requirements.txt > "$RUNNER_TEMP/base"
+          cmp "$RUNNER_TEMP/head" "$RUNNER_TEMP/base"
+          python3 -m venv "$RUNNER_TEMP/evolution-venv"
+          "$RUNNER_TEMP/evolution-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Verify exact original public fonts
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          root = pathlib.Path('runtime/resources/assets/fonts/m-plus-rounded-1c')
+          m = json.loads((root / 'manifest.json').read_bytes())
+          assert m['source_repository'] == 'BeerBelgio/beerbelgio.github.io'
+          assert m['source_commit'] == 'a2a6a2d7c5c3f94375ee62a907effc1a64e171bd'
+          assert m['source_path'] == 'assets/fonts/m-plus-rounded-1c'
+          base = 'https://raw.githubusercontent.com/BeerBelgio/beerbelgio.github.io/a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/assets/fonts/m-plus-rounded-1c/'
+          names = {'m-plus-rounded-1c-latin-'+str(w)+'-normal.woff2' for w in (100,300,400,500,700,800,900)}
+          assert set(m['files']) == names | {'OFL.txt'}
+          for name, info in m['files'].items():
+              p = root / name
+              if p.exists():
+                  data = p.read_bytes()
+              else:
+                  assert name in names
+                  with urllib.request.urlopen(base+name, timeout=30) as r:
+                      data = r.read(info['bytes']+1)
+              assert len(data) == info['bytes']
+              assert hashlib.sha256(data).hexdigest() == info['sha256']
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest() == info['git_blob']
+              if not p.exists():
+                  p.write_bytes(data)
+          print('7/7 font binaries and OFL verified')
+          PY
+      - name: Measure one isolated sample
+        run: |
+          set -eu
+          cp runtime/resources/assets/fonts/m-plus-rounded-1c/*.woff2 evolution-scratch/runtime/resources/assets/fonts/m-plus-rounded-1c/
+          "$RUNNER_TEMP/evolution-venv/bin/python" -B development/evolution/scale_probe.py --scratch evolution-scratch --provider evolution-provider --snapshot evolution-reference/snapshots/current.json --n ${{ matrix.nuclei }} --out "$RUNNER_TEMP/evolution-case"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evolution-n${{ matrix.nuclei }}
+          path: ${{ runner.temp }}/evolution-case/
+          if-no-files-found: error
+          retention-days: 7
+  gallery:
+    needs: scale
+    if: always() && github.event.pull_request.draft && github.head_ref == 'evolution/workbench' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
+        with:
+          pattern: evolution-n*
+          path: cases
+      - name: Build measured gallery and check script syntax
+        run: |
+          python3 development/evolution/assemble.py gallery cases
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("gallery/index.html").read_text()
+          Path("gallery/check.js").write_text(s.split("<script>")[1].split("</script>")[0])
+          PY
+          node --check gallery/check.js
+          rm gallery/check.js
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: evolution-workbench-gallery
+          path: gallery/
+          if-no-files-found: error
+          retention-days: 7
