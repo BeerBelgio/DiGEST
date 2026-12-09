@@ -174,11 +174,16 @@ def main(mode):
         require(trusted_context(e, event, allowed_modes) == request, 'standing authority changed')
 
     require(mode in ('render', 'publish'), 'invalid mode')
-    with github_workspace('BeerBelgio/DataBrag') as (dw, du, dg):
+    # Use the runner token for public metadata; keep Git writer credentials
+    # scoped to the destination and never use the publisher App for other repos.
+    read_token = e['GH_TOKEN'] if mode == 'render' else e['RECOVERY_READ_TOKEN']
+    with github_workspace('BeerBelgio/DataBrag', metadata_token=read_token) as (dw, du, dg):
         source = GitFiles(dw, du, dg, STORAGE, (STATE_PATH, SNAPSHOT))
-        with github_workspace('BeerBelgio/DiGEST', e.get('GH_TOKEN') if mode == 'render' else None) as (sw, su, sg):
+        with github_workspace('BeerBelgio/DiGEST', e['GH_TOKEN'] if mode == 'render' else None,
+                              metadata_token=read_token) as (sw, su, sg):
             store = GitFiles(sw, su, sg, RENDER_REF, (RECEIPT, OUTPUT))
-            with github_workspace('BeerBelgio/BeerBelgio', e.get('GH_TOKEN') if mode == 'publish' else None) as (pw, pu, pg):
+            with github_workspace('BeerBelgio/BeerBelgio', e['GH_TOKEN'] if mode == 'publish' else None,
+                                  metadata_token=read_token) as (pw, pu, pg):
                 profile_head, profile_bytes = profile_version(pw, pu, pg)
                 if mode == 'render':
                     def first():

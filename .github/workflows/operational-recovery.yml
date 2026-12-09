@@ -7,7 +7,7 @@ permissions:
   contents: read
 jobs:
   qualify:
-    if: github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'codex/operational-recovery'
+    if: github.event.pull_request.head.repo.full_name == github.repository && (github.head_ref == 'codex/operational-recovery' || github.head_ref == 'echo/recovery-fix02')
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: 29750a9c82eb58432806047d7b52ec4172e3f9d5
+          ref: 6294620ca67e81a7f7b715136f4a5174b607f97a
           path: .recovery-provider
           persist-credentials: false
       - name: Verify exact heads and install pinned renderer dependencies
@@ -27,10 +27,46 @@ jobs:
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(git -C .recovery-provider rev-parse HEAD)" = 29750a9c82eb58432806047d7b52ec4172e3f9d5
-          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = d22e05a356f5fb0de5f26f33e3a6dfba08c4f751
+          test "$(git -C .recovery-provider rev-parse HEAD)" = 6294620ca67e81a7f7b715136f4a5174b607f97a
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = a7259374f5345aca5ad4c7ce439beca6d82ca5f9
           python3 -m venv "$RUNNER_TEMP/recovery-venv"
           "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+      - name: FIX02 read-only identity and exact real checkpoint probe
+        if: github.head_ref == 'echo/recovery-fix02'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PYTHONPATH: ${{ github.workspace }}/.recovery-provider:${{ github.workspace }}/runtime:${{ github.workspace }}
+        run: |
+          python3 -B - <<'PY'
+          import os
+          from memory import Blocked
+          from recovery_git import GitFiles, github_workspace, verify_repository
+          from recovery_operational import STORAGE, SNAPSHOT, STATE_PATH, read_state
+          from snapshot_provider import sha
+          from development.spathiphyllum.recovery_hosted import profile_version, PROFILE_SEED, PROFILE_SEED_SHA
+          token = os.environ['GH_TOKEN']
+          # Observe anonymous status, but never downgrade authenticated access
+          # or bypass the exact identity checks on either real read.
+          try:
+              verify_repository('BeerBelgio/DataBrag', None)
+          except Blocked as error:
+              print('FIX02 ANONYMOUS PROBE:', str(error))
+          else:
+              print('FIX02 ANONYMOUS PROBE: identity PASS')
+          with github_workspace('BeerBelgio/DataBrag', metadata_token=token) as (work, url, git):
+              source = GitFiles(work, url, git, STORAGE, (STATE_PATH, SNAPSHOT))
+              tip, files = source.current()
+              assert tip == '75d24d6563b25b55db3a320e163ac32601b125f8'
+              state = read_state(files)
+              assert state['authority'] == '44f5352768e1c81f05b979d308d20cbcb3af8a4e5e0afb09957c4e0904fcb38c'
+              assert state['snapshot'] == sha(files[SNAPSHOT]) == 'f8e68d4310250585b95f9e27ee2a9e33f1feb047d1bd7ed6ef4c2aa351a7a2a0'
+              print('FIX02 REAL CHECKPOINT READ PASS', tip)
+          verify_repository('BeerBelgio/DiGEST', token)
+          with github_workspace('BeerBelgio/BeerBelgio', metadata_token=token) as (work, url, git):
+              head, artwork = profile_version(work, url, git)
+              assert head == PROFILE_SEED and sha(artwork) == PROFILE_SEED_SHA
+              print('FIX02 REAL PROFILE READ PASS', head)
+          PY
       - name: Verify exact original public fonts
         run: |
           python3 - <<'PY'

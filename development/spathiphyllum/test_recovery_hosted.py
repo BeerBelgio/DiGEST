@@ -184,3 +184,40 @@ class HostedChain(unittest.TestCase):
             tip = publish_successor(data, output, head, raw, state)
             self.assertEqual(output.current()[0], published)
             self.assertEqual(json.loads(data.read(tip)[STATE_PATH])['payload']['public_head'], published)
+
+
+class HostedCredentialRouting(unittest.TestCase):
+    def test_metadata_and_writer_credentials_are_separate(self):
+        from contextlib import contextmanager
+        from unittest.mock import patch
+        from . import recovery_hosted as hosted
+
+        class StopBeforeIO(Exception):
+            pass
+
+        for mode, token, expected in (
+                ('render', 'fixture-runner', [
+                    ('BeerBelgio/DataBrag', None, 'fixture-runner'),
+                    ('BeerBelgio/DiGEST', 'fixture-runner', 'fixture-runner'),
+                    ('BeerBelgio/BeerBelgio', None, 'fixture-runner')]),
+                ('publish', 'fixture-publisher', [
+                    ('BeerBelgio/DataBrag', None, 'fixture-reader'),
+                    ('BeerBelgio/DiGEST', None, 'fixture-reader'),
+                    ('BeerBelgio/BeerBelgio', 'fixture-publisher', 'fixture-reader')])):
+            calls = []
+
+            @contextmanager
+            def workspace(locator, token=None, *, metadata_token=None):
+                calls.append((locator, token, metadata_token))
+                yield None, locator, None
+
+            with self.subTest(mode=mode), patch.dict(os.environ, {
+                    'GITHUB_EVENT_PATH': 'fixture.json', 'GH_TOKEN': token,
+                    'RECOVERY_READ_TOKEN': 'fixture-reader'}, clear=True), \
+                    patch.object(hosted.Path, 'read_bytes', return_value=b'{}'), \
+                    patch.object(hosted, 'trusted_context', return_value={}), \
+                    patch.object(hosted, 'github_workspace', side_effect=workspace), \
+                    patch.object(hosted, 'profile_version', side_effect=StopBeforeIO):
+                with self.assertRaises(StopBeforeIO):
+                    hosted.main(mode)
+            self.assertEqual(calls, expected)

@@ -122,6 +122,7 @@ jobs:
       - name: Conditionally promote the exact SVG
         env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
+          RECOVERY_READ_TOKEN: ${{ github.token }}
           RECOVERY_RENDER_HEAD: ${{ needs.render.outputs.head }}
           RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
           RECOVERY_RENDER_SENDER_ID: ${{ vars.RECOVERY_RENDER_SENDER_ID }}
