@@ -4,7 +4,7 @@ from pathlib import Path
 HERE=Path(__file__).resolve().parent
 DIR=HERE/"core_candidate"
 ROOT=HERE.parents[1]
-VERSION="0.13.1-evolution-candidate.1"
+VERSION="0.13.1-evolution-candidate.2"
 MODULES={"digest_session.py","digest_live.py","digest_store.py","digest_origin.py","digest_durable.py","digest_recovery.py"}
 
 def git_blob(data):

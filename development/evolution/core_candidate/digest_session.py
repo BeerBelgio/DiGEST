@@ -4,6 +4,8 @@ import hashlib
 import json
 import math
 from pathlib import Path
+from contextlib import contextmanager
+from threading import RLock
 
 ROOT = Path(__file__).resolve().parent
 SCHEMA = 'digest-lab-session/0.1'
@@ -237,6 +239,32 @@ def plan(data, *, expected_sha256):
                        'publication_authorized':False}}
 
 
+_XML_RENDER_LOCK = RLock()
+_SVG_NS = 'http://www.w3.org/2000/svg'
+
+@contextmanager
+def _svg_namespace_scope(*, bars=False):
+    """Preserve historical D1 SVG bytes across mixed renderer calls.
+
+    The frozen Studio37 vectorizer registers a default SVG namespace globally.
+    The frozen Bars mapping reparses namespaced XML and historically emits ns0.
+    ElementTree has no public unregister/snapshot API. Confine the CPython
+    namespace table access to this candidate dispatch, restore even on failure,
+    and serialize cooperating D1 renders in this process. No renderer changes.
+    """
+    from xml.etree import ElementTree as ET
+    with _XML_RENDER_LOCK:
+        table=getattr(ET,'_namespace_map',None)
+        if type(table) is not dict:
+            raise RuntimeError('Unsupported ElementTree namespace registry')
+        prior=table.copy()
+        try:
+            if bars:table.pop(_SVG_NS,None)
+            yield
+        finally:
+            table.clear();table.update(prior)
+
+
 def preview(data, *, expected_sha256):
     """Common pure preview; full Studio37 runtime verified before use. No persistence."""
     doc = load(data,expected_sha256=expected_sha256)
@@ -245,7 +273,8 @@ def preview(data, *, expected_sha256):
         import centric_session as c
         return c.preview(doc,data)
     if renderer == 'signal-bars':
-        out = mapping.preview(doc['mapping_session'])
+        with _svg_namespace_scope(bars=True):
+            out = mapping.preview(doc['mapping_session'])
         if out['renderer'] != renderer or out['state'] is not None or out['publication_authorized'] is not False:
             raise ValueError('Unexpected renderer result')
         svg,state,values,mapped = out['svg'],None,out['values'],out['mapped']
@@ -255,7 +284,8 @@ def preview(data, *, expected_sha256):
     else:
         p = plan(data,expected_sha256=expected_sha256)
         verify_runtime()
-        result = registry.render(renderer,p['input'],p['previous'])
+        with _svg_namespace_scope():
+            result = registry.render(renderer,p['input'],p['previous'])
         if result.checkpoint is None or result.report.get('publication_authorized') is not False:
             raise ValueError('Unexpected renderer result')
         svg,state,report = contract.read_bundle(result.checkpoint)

@@ -81,3 +81,5 @@ Qualification attempt 1 (head 3c8ea20642ae6f5e4d474b68a2478e6858b1e8a2, run 4829
 ## Functional consolidation
 
 Core candidate remains 0.13.1-evolution-candidate.1, no core module changes. Common application contract advances to 0.2 with explicit E1, E2a and E2b/E2c routes; see [Functional baseline](FUNCTIONAL-BASELINE.md) for matrix, stable run_application entry, evidence coverage and limits. UX and production stay unchanged. Qualification results belong to the exact-head hosted run, not to this preparatory documentation.
+
+Functional consolidation correction: candidate.2 scopes D1 XML namespace serialization after the mixed Studio37/Bars regression on attempt 1 (run 48294635765). Only candidate digest_session.py changes; frozen mapping/renderer/runtime, engine/session hashes and all persistence modules remain intact. Existing tests/oracles retained. See FUNCTIONAL-BASELINE.md for failure and correction. New qualification includes previous affected 139 and 99 new gap tests; no scale or production retest.

@@ -115,10 +115,14 @@ class Work:
         w=self._work;p=w.preview(**rev(w))
         self._pending=(p["preview_id"],p["receipt_sha256"],rev(w))
         return {"status":"READY",**p}
+    def _centric_pending(self,out):
+        if out["status"]=="READY":
+            self._pending=(out["preview_id"],out["receipt_sha256"],rev(self._work))
+        return out
     def preview(self,data,*,correction=False):
         with self._lock:
             self._pending=None
-            if self.mode=="centric-b":return self._work.preview(data,correction=correction)
+            if self.mode=="centric-b":return self._centric_pending(self._work.preview(data,correction=correction))
             need(self.mode=="session","Use explicit bound-source preview")
             need(correction is False,"D1 correction belongs to explicit session")
             doc=d.load(data,expected_sha256=d.digest(data))
@@ -137,7 +141,7 @@ class Work:
     def preview_fork(self):
         with self._lock:
             self._pending=None
-            if self.mode=="centric-b":return self._work.preview_fork()
+            if self.mode=="centric-b":return self._centric_pending(self._work.preview_fork())
             need(self.mode in BOUND,"Historical fork unavailable")
             intent=self.origin_intent()
             need(intent is not None and intent["source"] is not None and self.current() is None,"Unconfirmed historical fork required")
@@ -152,8 +156,10 @@ class Work:
     def confirm(self,*,preview_id,receipt_sha256):
         with self._lock:
             w=self._work
-            if self.mode=="centric-b":return w.confirm(preview_id=preview_id,receipt_sha256=receipt_sha256)
             need(self._pending==(preview_id,receipt_sha256,rev(w)),"Stale/unreviewed preview")
+            if self.mode=="centric-b":
+                self._pending=None
+                return w.confirm(preview_id=preview_id,receipt_sha256=receipt_sha256)
             approval=w.review(preview_id=preview_id,receipt_sha256=receipt_sha256,**rev(w))
             self._pending=None
             return w.confirm(**approval)

@@ -36,6 +36,11 @@ jobs:
           ref: 9f47a9f9501ab21c8c95ffa9a47f66f31158ca64
           path: evolution-reference
           persist-credentials: false
+      - name: Select supported macOS Python
+        if: runner.os == 'macOS'
+        uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.13'
       - name: Check isolated source and dependency setup
         run: |
           set -eu
@@ -45,6 +50,7 @@ jobs:
           git ls-tree -r HEAD -- runtime application development/spathiphyllum requirements.txt > "$RUNNER_TEMP/head"
           git -C evolution-scratch ls-tree -r HEAD -- runtime application development/spathiphyllum requirements.txt > "$RUNNER_TEMP/base"
           cmp "$RUNNER_TEMP/head" "$RUNNER_TEMP/base"
+          python3 --version
           python3 -m venv "$RUNNER_TEMP/evolution-venv"
           "$RUNNER_TEMP/evolution-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
       - name: Verify exact original public fonts
@@ -90,6 +96,12 @@ jobs:
           test "$MARK" = FUNCTIONAL_FIRST_PASS
           "$PY" -B development/evolution/test_functional.py "${ARGS[@]}" --phase reopen --manifest-pin "$MANIFEST"
           "$PY" -B development/evolution/run_application.py "${ARGS[@]}" --capabilities
+          # Core dispatch / facade token changed: rerun the affected accepted
+          # B/C lifecycle and 139 core tests, not scale or production gates.
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase reopen --expected-sha "$PIN" --expected-work "$WORK" | tee "$RUNNER_TEMP/fork-first.log"
+          read -r MARK FORK_PIN FORK_WORK < <(grep '^HISTORICAL_FORK_FIRST_PASS ' "$RUNNER_TEMP/fork-first.log")
+          test "$MARK" = HISTORICAL_FORK_FIRST_PASS
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase fork-reopen --expected-sha "$FORK_PIN" --expected-work "$FORK_WORK"
       - name: Preserve original shared source and application
         if: always()
         run: |

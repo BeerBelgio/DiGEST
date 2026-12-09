@@ -35,7 +35,7 @@ def first(root,e,legacy_pin,legacy_work):
     import digest_session as d
     import digest_store as s
     import centric_session as c
-    from test_digest_live import S0,B0,SVG0
+    from test_digest_live import S0,B0,B50,SVG0,SVG50
     from full_genesis_gate import S50,INITIAL,T50,STATE0,STATE50
     from test_e2a_binding import peak
     from application_engine import SCHEMA
@@ -46,6 +46,12 @@ def first(root,e,legacy_pin,legacy_work):
         w=e.open(root/"work",mode="centric-b",expected_sha256=legacy_pin,expected_work_id=legacy_work)
         need(w.current()==s.parse(old)[0] and old==(root/"work"/"live.json").read_bytes(),"Legacy B2 bytes")
         need(w.preview(w.current()["input"])["status"]=="NOOP","B2 replay")
+    # Rejected wrong-route preview invalidates the facade token without a save.
+    changed=copy.deepcopy(w.current()["input"]);changed["metrics"]["COMMITS"]["value"]+=1
+    pending=w.preview(changed);need(pending["status"]=="READY","Centric preview")
+    reject(lambda:w.preview_bound(source_instance="wrong"))
+    reject(lambda:confirm(w,pending))
+    need(old==(root/"work"/"live.json").read_bytes(),"Rejected route preserved last-good")
     print("B2_COMPATIBLE_APPLICATION_OPEN_PASS",flush=True)
     a=e.render_stateless(e.reference_input());need(a["status"]=="READY" and "state" not in a,"A autonomous")
     print("APPLICATION_A_STATELESS_PASS",flush=True)
@@ -61,6 +67,8 @@ def first(root,e,legacy_pin,legacy_work):
         for k in ("svg","state","input","receipt"):need(x[k]==p[k],"Exact confirmation")
         return x
     # Studio37 D1 through common application facade, actual historic SVG/state oracles.
+    from xml.etree import ElementTree as ET
+    namespace_before=ET._namespace_map.copy()
     w=e.create(folder(root,"studio"),mode="session")
     p=w.preview(S0);need(w.current() is None,"Preview not committed");x=exact_confirm(w,p)
     need((d.digest(x["svg"]),d.digest(d.canonical(x["state"])))==(INITIAL,STATE0),"Studio37 initial oracle")
@@ -68,7 +76,36 @@ def first(root,e,legacy_pin,legacy_work):
     p=w.preview(d.build(m,d.make_anchor(x["input"],x["state"])));y=exact_confirm(w,p)
     need((d.digest(y["svg"]),d.digest(d.canonical(y["state"])))==(T50,STATE50),"Studio37 continuation oracle")
     checkpoint("studio","session",w)
+    need(ET._namespace_map==namespace_before,"Studio37 leaked XML namespace")
     print("APPLICATION_STUDIO37_D1_PASS",flush=True)
+    # Force the exact global registration that caused the previous run's failure.
+    # Historical Bars byte oracle must survive it, and caller registry is restored.
+    from concurrent.futures import ThreadPoolExecutor
+    bars=e.create(folder(root,"bars"),mode="session")
+    with patch.dict(ET._namespace_map):
+        ET.register_namespace("", "http://www.w3.org/2000/svg")
+        caller_map=ET._namespace_map.copy()
+        p=bars.preview(B0);need(d.digest(p["svg"])==SVG0,"Bars t0 after Studio37")
+        exact_confirm(bars,p)
+        p=bars.preview(B50);need(d.digest(p["svg"])==SVG50,"Bars t50 mixed namespace")
+        exact_confirm(bars,p)
+        need(ET._namespace_map==caller_map,"Bars changed caller registry")
+        def broken(*args,**kwargs):
+            ET.register_namespace("mutated","http://www.w3.org/2000/svg")
+            raise ValueError("Injected rendering failure")
+        with patch.object(d.mapping,"preview",side_effect=broken):
+            reject(lambda:d.preview(B0,expected_sha256=d.digest(B0)))
+        need(ET._namespace_map==caller_map,"Failure leaked namespace")
+        def render(data):return d.preview(data,expected_sha256=d.digest(data))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            studio_future=pool.submit(render,S0);bars_future=pool.submit(render,B0)
+            studio_result=studio_future.result();bars_result=bars_future.result()
+        need(d.digest(studio_result["svg"])==INITIAL and d.digest(bars_result["svg"])==SVG0,"Concurrent mixed renderer oracle")
+        need(ET._namespace_map==caller_map,"Concurrent render leaked namespace")
+    need(ET._namespace_map==namespace_before,"Registry not restored")
+    checkpoint("bars","session",bars)
+    print("MIXED_RENDERER_NAMESPACE_EXACT_PASS",SVG0,SVG50,flush=True)
+    print("APPLICATION_SIGNAL_BARS_D1_PASS",flush=True)
     # Manual E1, stateful E2a, fixed E2b for each renderer and existing fork semantics.
     for name,mode in (("e1","e1"),("e2a","e2a"),("e2b-bars","e2b"),("e2b-studio","e2b")):
         options={}
