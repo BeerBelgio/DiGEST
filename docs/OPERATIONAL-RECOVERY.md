@@ -66,3 +66,15 @@ the separate migration coverage proof is still required.
 No grant is issued or enabled in this candidate. The first proposed scope
 is DES merge only; the observational checkpoint and public FC08 remain
 unchanged. A separate owner GO and coverage review precede activation.
+
+
+### Scoped MERGES boundary — qualification only
+
+The shared provider accepts a separately approved graph-bound boundary
+inside the migration authority and stores its digest in the checkpoint.
+The existing consumer validates that checkpoint and the independent
+authority/standing pins without a production renderer change. Hosted
+qualification exercises the scoped positive zero (119, BASELINE_DELTA),
+a subsequent synthetic eligible merge (120), actual rendering and
+idempotent replay on isolated peers. No real grant, new credit or LIVE
+configuration is issued by this candidate. FC08 output remains frozen.

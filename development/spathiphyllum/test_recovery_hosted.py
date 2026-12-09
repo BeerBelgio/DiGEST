@@ -267,3 +267,39 @@ class KeylessConsumerAdmission(unittest.TestCase):
                 with patch.object(hosted, 'now', return_value=EXPIRES):
                     with self.assertRaisesRegex(Blocked, 'inactive'):
                         hosted.trusted_context(env, event, ('shadow',))
+
+
+class ScopedMergesConsumer(unittest.TestCase):
+    def test_scoped_zero_increment_and_replay_with_real_renderer(self):
+        from test_recovery_merges_boundary import BoundaryProjection
+        from recovery_operational import read_state
+        fixture = BoundaryProjection('test_positive_zero_increment_and_replay')
+        self.addCleanup(fixture.doCleanups)
+        fixture.setUp()
+        artwork = Path(os.environ['RECOVERY_SEED_SVG']).read_bytes()
+        garden = str(bare(fixture.root,'garden'))
+        previous_svg = None
+        for expected, at in ((119, AT),(120, LATER)):
+            if expected == 120:
+                fixture.add()
+            tip, raw, state = fixture.cycle(at)
+            self.assertEqual(read_state(fixture.store.read(tip))['merge_boundary'],state['merge_boundary'])
+            self.assertEqual(json.loads(raw)['metrics']['MERGES']['value'],expected)
+            self.assertEqual(json.loads(raw)['metrics']['MERGES']['mode'],'BASELINE_DELTA')
+            request = dict(commit=tip,authority=state['authority'],pin=sha(raw),
+                           standing=fixture.rules[1])
+            work = bare(fixture.root,'render-'+str(expected))
+            source = GitFiles(work,str(fixture.remote),git,'refs/heads/isolated',(STATE_PATH,SNAPSHOT))
+            store = GitFiles(work,garden,git,'refs/heads/isolated',(RECEIPT,OUTPUT))
+            with self.assertRaisesRegex(Blocked,'handoff drift'):
+                input_snapshot(source,dict(request,standing='9'*64))
+            initial = lambda: bootstrap(fixture.seed,artwork)
+            rendered,flag = render_cycle(store,source,request,initial,PROFILE_SEED,sha(artwork))
+            self.assertEqual(flag,'RENDERED')
+            record,accepted = restore(store.read(rendered))
+            self.assertEqual(record['standing'],fixture.rules[1])
+            self.assertEqual(record['receipt']['represented']['snapshot_sha256'],sha(raw))
+            self.assertNotEqual(accepted.svg,previous_svg)
+            previous_svg = accepted.svg
+            self.assertEqual(render_cycle(store,source,request,initial,PROFILE_SEED,sha(artwork)),
+                             (rendered,'REPLAY'))
