@@ -8,12 +8,12 @@ permissions:
 jobs:
   scale:
     if: github.event.pull_request.draft && github.head_ref == 'evolution/workbench' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        nuclei: [12]
+        os: [ubuntu-24.04, macos-15]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -74,20 +74,22 @@ jobs:
                   p.write_bytes(data)
           print('7/7 font binaries and OFL verified')
           PY
-      - name: Durable Centric B and selective history across processes
-        if: matrix.nuclei == 12
+      - name: Functional baseline across independent application processes
+        shell: bash
         run: |
           set -euo pipefail
           PY="$RUNNER_TEMP/evolution-venv/bin/python"
-          mkdir "$RUNNER_TEMP/b2-works"
-          ARGS=(--workspace "$RUNNER_TEMP/b2-works" --provider "$PWD/evolution-provider" --reference "$PWD/evolution-reference/snapshots/current.json" --fonts "$PWD/runtime/resources/assets/fonts/m-plus-rounded-1c")
-          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase first --legacy-overlay | tee "$RUNNER_TEMP/b2-first.log"
-          read -r MARK PIN WORK < <(grep '^B2_FIRST_PASS ' "$RUNNER_TEMP/b2-first.log")
+          WORKSPACE="$RUNNER_TEMP/functional works"
+          mkdir "$WORKSPACE"
+          ARGS=(--workspace "$WORKSPACE" --provider "$PWD/evolution-provider" --reference "$PWD/evolution-reference/snapshots/current.json" --fonts "$PWD/runtime/resources/assets/fonts/m-plus-rounded-1c")
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase first --legacy-overlay | tee "$RUNNER_TEMP/legacy.log"
+          read -r MARK PIN WORK < <(grep '^B2_FIRST_PASS ' "$RUNNER_TEMP/legacy.log")
           test "$MARK" = B2_FIRST_PASS
-          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase reopen --expected-sha "$PIN" --expected-work "$WORK" | tee "$RUNNER_TEMP/fork-first.log"
-          read -r MARK PIN WORK < <(grep '^HISTORICAL_FORK_FIRST_PASS ' "$RUNNER_TEMP/fork-first.log")
-          test "$MARK" = HISTORICAL_FORK_FIRST_PASS
-          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase fork-reopen --expected-sha "$PIN" --expected-work "$WORK"
+          "$PY" -B development/evolution/test_functional.py "${ARGS[@]}" --phase first --legacy-pin "$PIN" --legacy-work "$WORK" | tee "$RUNNER_TEMP/functional-first.log"
+          read -r MARK MANIFEST < <(grep '^FUNCTIONAL_FIRST_PASS ' "$RUNNER_TEMP/functional-first.log")
+          test "$MARK" = FUNCTIONAL_FIRST_PASS
+          "$PY" -B development/evolution/test_functional.py "${ARGS[@]}" --phase reopen --manifest-pin "$MANIFEST"
+          "$PY" -B development/evolution/run_application.py "${ARGS[@]}" --capabilities
       - name: Preserve original shared source and application
         if: always()
         run: |
