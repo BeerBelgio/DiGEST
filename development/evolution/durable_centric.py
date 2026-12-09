@@ -24,6 +24,26 @@ class CentricWork:
     @classmethod
     def create(cls,directory):return cls(DurableWork.create_genesis(directory))
     @classmethod
+    def create_fork(cls,directory,path,*,expected_sha256,expected_work_id,revision,expected_latest_revision):
+        raw=r.read_backup(path,expected_sha256=expected_sha256)
+        return cls(DurableWork.create_centric_fork(directory,raw,expected_sha256=expected_sha256,
+                    expected_work_id=expected_work_id,revision=revision,expected_latest_revision=expected_latest_revision))
+    def origin(self):return self.w.origin()
+    def origin_intent(self):return self.w.origin_intent()
+    def preview_fork(self):
+        with self._lock:
+            self.pending=None
+            intent=self.origin_intent()
+            L.need(intent is not None and 'centric_fork' in intent and self.current() is None,
+                   "Unconfirmed historical fork required")
+            out=self.w.preview(**rev(self.w))
+            self.pending=(out["preview_id"],out["receipt_sha256"],rev(self.w))
+            return {"status":"READY",**out,"origin_intent":intent}
+    def restage_fork(self):
+        with self._lock:
+            self.pending=None
+            return self.w.restage_centric_fork(**rev(self.w))
+    @classmethod
     def open(cls,directory,*,expected_archive_sha256=None):
         record=s.Store(directory).read()
         L.need(record is not None,"No confirmed archive")
@@ -41,7 +61,9 @@ class CentricWork:
     def _preview(self,inp,*,correction=False):
         self.pending=None
         L.need(not self.status()["reconciliation_required"],"Reconcile before preview")
-        sess=c.mapping_session(inp,correction);current=self.current()
+        intent=self.w.origin_intent();current=self.current()
+        L.need(current is not None or intent is None or 'centric_fork' not in intent,'Review fixed historical proposal first')
+        sess=c.mapping_session(inp,correction)
         if current is not None and sess["dataset"]==current["input"] and not correction:
             return {"status":"NOOP"}
         a=None if current is None else d.make_anchor(current["input"],current["state"])

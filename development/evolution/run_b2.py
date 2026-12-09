@@ -29,7 +29,8 @@ def main():
     p.add_argument("--provider",type=Path,required=True)
     p.add_argument("--reference",type=Path,required=True)
     p.add_argument("--fonts",type=Path)
-    p.add_argument("--phase",choices=("first","reopen"),required=True)
+    p.add_argument("--phase",choices=("first","reopen","fork-reopen"),required=True)
+    p.add_argument("--legacy-overlay",action="store_true")
     p.add_argument("--expected-sha")
     p.add_argument("--expected-work")
     a=p.parse_args()
@@ -38,9 +39,16 @@ def main():
         if a.phase=="first":
             need(not any(workspace.iterdir()),"Fresh workspace required")
             test.first(workspace,worker)
-        else:
+        elif a.phase=="reopen":
             need(a.expected_sha and a.expected_work,"Independent reopen authority required")
             test.reopen(workspace,a.expected_sha,a.expected_work,worker)
+            import test_historical_fork as fork
+            fork.first(workspace,worker)
+        else:
+            need(a.expected_sha and a.expected_work,"Independent fork reopen authority required")
+            import test_historical_fork as fork
+            fork.reopen(workspace,a.expected_sha,a.expected_work,worker)
+            fork.regressions()
     run(a,operation)
 
 def _run(a,operation):
@@ -62,8 +70,13 @@ def _run(a,operation):
         archive=subprocess.check_output(["git","-C",str(ROOT),"archive","HEAD","runtime","development/spathiphyllum","renderer_registry.py"])
         with tarfile.open(fileobj=io.BytesIO(archive)) as tf:tf.extractall(draw,filter="data")
         launch.copy_fonts(draw,source)
-        import durable_overlay
-        durable_overlay.apply(core)
+        if getattr(a,'legacy_overlay',False):
+            need(a.phase=='first','Legacy overlay reserved for compatibility witness')
+            import durable_overlay
+            durable_overlay.apply(core)
+        else:
+            import candidate_core
+            print('CORE_CANDIDATE',candidate_core.stage(core),flush=True)
         launch.install_paths(core)
         import digest_session as d
         d.verify_runtime()

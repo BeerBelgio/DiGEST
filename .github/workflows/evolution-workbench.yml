@@ -81,10 +81,13 @@ jobs:
           PY="$RUNNER_TEMP/evolution-venv/bin/python"
           mkdir "$RUNNER_TEMP/b2-works"
           ARGS=(--workspace "$RUNNER_TEMP/b2-works" --provider "$PWD/evolution-provider" --reference "$PWD/evolution-reference/snapshots/current.json" --fonts "$PWD/runtime/resources/assets/fonts/m-plus-rounded-1c")
-          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase first | tee "$RUNNER_TEMP/b2-first.log"
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase first --legacy-overlay | tee "$RUNNER_TEMP/b2-first.log"
           read -r MARK PIN WORK < <(grep '^B2_FIRST_PASS ' "$RUNNER_TEMP/b2-first.log")
           test "$MARK" = B2_FIRST_PASS
-          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase reopen --expected-sha "$PIN" --expected-work "$WORK"
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase reopen --expected-sha "$PIN" --expected-work "$WORK" | tee "$RUNNER_TEMP/fork-first.log"
+          read -r MARK PIN WORK < <(grep '^HISTORICAL_FORK_FIRST_PASS ' "$RUNNER_TEMP/fork-first.log")
+          test "$MARK" = HISTORICAL_FORK_FIRST_PASS
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase fork-reopen --expected-sha "$PIN" --expected-work "$WORK"
       - name: Preserve original shared source and application
         if: always()
         run: |
