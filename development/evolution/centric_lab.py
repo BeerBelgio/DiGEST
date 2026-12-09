@@ -38,7 +38,7 @@ def function_with(fn,**overrides):
     f=types.FunctionType(fn.__code__,env,fn.__name__,fn.__defaults__,fn.__closure__)
     f.__kwdefaults__=fn.__kwdefaults__
     return f
-def render(d, mode="A", current=None, correction=False, verified_removals=()):
+def render(d, mode="A", current=None, correction=False, verified_removals=(), *, optimized=True):
     from development.spathiphyllum import snapshot_garden as G
     d=validate(d);need(mode in ("A","B") and type(correction) is bool,"Mode")
     need(mode=="B" or current is None,"A must not receive memory")
@@ -71,7 +71,16 @@ def render(d, mode="A", current=None, correction=False, verified_removals=()):
     if prior:
         C.plan=lambda ts:G.C.plan(ts,pinned=prior,min_pad=max(-current["world"][0],current["world"][2]-1200))
         C.extents=lambda ts,n,log:G.C.extents(ts,n,log,previous=current["world"])
-    local=function_with(G._render_doc,layout=layout,C=C)
+    if optimized:
+        from branch_lookup import render as indexed_render
+        from occupancy import packed_metrics
+        from engine.botanical import growth
+        C.metrics=lambda raw,n:packed_metrics(G.C,raw,n)
+        def stage(*args,**kwargs):
+            return indexed_render(G.stage32,growth,*args,**kwargs)[0]
+    else:
+        stage=G.stage32
+    local=function_with(G._render_doc,layout=layout,C=C,stage32=stage)
     svg,mapping,display,proof=local({"synthetic":True,"policy":"EVOLUTION-LAB/1",
                                    "projects":d["projects"],"metrics":d["metrics"]},
                                   centric=True,profile=G.E._ReviewProfile.SYNTHETIC)

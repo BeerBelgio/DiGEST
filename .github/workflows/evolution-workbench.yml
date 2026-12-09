@@ -13,7 +13,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        nuclei: [20, 30]
+        nuclei: [12, 20, 30]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -74,44 +74,25 @@ jobs:
                   p.write_bytes(data)
           print('7/7 font binaries and OFL verified')
           PY
-      - name: Measure one isolated sample
+      - name: Integrated evolutionary renderer regression
+        env:
+          EVOLUTION_N: ${{ matrix.nuclei }}
         run: |
           set -eu
-          cp runtime/resources/assets/fonts/m-plus-rounded-1c/*.woff2 evolution-scratch/runtime/resources/assets/fonts/m-plus-rounded-1c/
-          "$RUNNER_TEMP/evolution-venv/bin/python" -B development/evolution/scale_probe.py --scratch evolution-scratch --provider evolution-provider --snapshot evolution-reference/snapshots/current.json --n ${{ matrix.nuclei }} --out "$RUNNER_TEMP/evolution-case" --a1 --index
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: evolution-n${{ matrix.nuclei }}
-          path: ${{ runner.temp }}/evolution-case/
-          if-no-files-found: error
-          retention-days: 7
-  gallery:
-    needs: scale
-    if: always() && github.event.pull_request.draft && github.head_ref == 'evolution/workbench' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-24.04
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
-        with:
-          pattern: evolution-n*
-          path: cases
-      - name: Build measured gallery and check script syntax
+          PY="$RUNNER_TEMP/evolution-venv/bin/python"
+          EVOLUTION_REFERENCE="$PWD/evolution-reference/snapshots/current.json" PYTHONPATH="$PWD/evolution-provider:$PWD:$PWD/runtime" "$PY" -B -m unittest discover -s development/evolution -p test_integrated_renderer.py -v
+      - name: Durable Centric B and selective history across processes
+        if: matrix.nuclei == 12
         run: |
-          python3 development/evolution/assemble.py gallery cases
-          python3 - <<'PY'
-          from pathlib import Path
-          s=Path("gallery/index.html").read_text()
-          Path("gallery/check.js").write_text(s.split("<script>")[1].split("</script>")[0])
-          PY
-          node --check gallery/check.js
-          rm gallery/check.js
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        with:
-          name: evolution-workbench-gallery
-          path: gallery/
-          if-no-files-found: error
-          retention-days: 7
+          set -euo pipefail
+          PY="$RUNNER_TEMP/evolution-venv/bin/python"
+          mkdir "$RUNNER_TEMP/b2-works"
+          ARGS=(--workspace "$RUNNER_TEMP/b2-works" --provider "$PWD/evolution-provider" --reference "$PWD/evolution-reference/snapshots/current.json" --fonts "$PWD/runtime/resources/assets/fonts/m-plus-rounded-1c")
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase first | tee "$RUNNER_TEMP/b2-first.log"
+          read -r MARK PIN WORK < <(grep '^B2_FIRST_PASS ' "$RUNNER_TEMP/b2-first.log")
+          test "$MARK" = B2_FIRST_PASS
+          "$PY" -B development/evolution/run_b2.py "${ARGS[@]}" --phase reopen --expected-sha "$PIN" --expected-work "$WORK"
+      - name: Preserve original shared source and application
+        if: always()
+        run: |
+          git diff --exit-code -- runtime application development/spathiphyllum renderer_registry.py requirements.txt
