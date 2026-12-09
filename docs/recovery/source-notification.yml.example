@@ -1,0 +1,61 @@
+# Inert template. Install only after owner authorizes that source integration.
+# Reviewing the target workflow, permissions and event coverage is mandatory.
+name: Signal DataBrag
+on:
+  push:
+    branches: [main]
+  release:
+    types: [published, edited, deleted]
+  pull_request_target:
+    branches: [main]
+    types: [closed]
+  deployment_status:
+permissions: {}
+jobs:
+  notify:
+    if: >-
+      (github.event_name == 'push' && github.ref == 'refs/heads/main' && !github.event.deleted) ||
+      github.event_name == 'release' ||
+      (github.event_name == 'pull_request_target' && github.event.pull_request.merged) ||
+      (github.event_name == 'deployment_status' && github.event.deployment_status.state == 'success' &&
+       github.event.deployment.environment == 'github-pages' && github.event.deployment.ref == 'main')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    environment: recovery-source-notification
+    steps:
+      # No source checkout and no execution of code from the event or PR.
+      - name: Validate source scope and construct bounded notice
+        id: notice
+        env:
+          ALLOWED_SOURCE_ID: ${{ vars.RECOVERY_SOURCE_REPOSITORY_ID }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY_ID" = "$ALLOWED_SOURCE_ID"
+          [[ "$GITHUB_REPOSITORY_ID" =~ ^[1-9][0-9]{0,19}$ ]]
+          jq -ce --arg event "$GITHUB_EVENT_NAME" --arg repository_id "$GITHUB_REPOSITORY_ID" '
+            (if $event == "push" then {kind:"commit",native:.after}
+             elif $event == "release" then {kind:"release",native:(.release.id|tostring)}
+             elif $event == "pull_request_target" then {kind:"pr",native:(.pull_request.id|tostring)}
+             elif $event == "deployment_status" then {kind:"pages-deployment",native:(.deployment.id|tostring)}
+             else error("unsupported event") end)
+            | select(if .kind=="commit" then (.native|test("^[0-9a-f]{40}$"))
+                     else (.native|test("^[1-9][0-9]{0,19}$")) end)
+            | {ref:"main",inputs:(. + {source:$repository_id})}
+          ' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/recovery-notice.json"
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        id: app
+        with:
+          client-id: ${{ vars.RECOVERY_INTAKE_CLIENT_ID }}
+          private-key: ${{ secrets.RECOVERY_INTAKE_PRIVATE_KEY }}
+          owner: BeerBelgio
+          repositories: DataBrag
+          permission-actions: write
+      - name: Dispatch to fixed DataBrag workflow
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --method POST repos/BeerBelgio/DataBrag/actions/workflows/recovery-intake.yml/dispatches \
+            --input "$RUNNER_TEMP/recovery-notice.json" >/dev/null

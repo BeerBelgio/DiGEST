@@ -18,7 +18,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
+          ref: 9f9a0c963492f8a3dedf422967895a45c79a7de3
           path: .recovery-provider
           persist-credentials: false
       - name: Verify exact heads and install pinned renderer dependencies
@@ -27,8 +27,8 @@ jobs:
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(git -C .recovery-provider rev-parse HEAD)" = 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
-          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 45f419e441c36a549d60498aacf3c4ee54a4b6c6
+          test "$(git -C .recovery-provider rev-parse HEAD)" = 9f9a0c963492f8a3dedf422967895a45c79a7de3
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 4072edbfcf11d946a3ceb78123832b8dd14ea921
           python3 -m venv "$RUNNER_TEMP/recovery-venv"
           "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
       - name: Verify exact original public fonts
@@ -105,7 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
+          ref: 9f9a0c963492f8a3dedf422967895a45c79a7de3
           path: .recovery-provider
           persist-credentials: false
       - name: Verify exact heads and install pinned renderer dependencies
@@ -114,8 +114,8 @@ jobs:
         run: |
           set -eu
           test "$(git rev-parse HEAD)" = "$SHA"
-          test "$(git -C .recovery-provider rev-parse HEAD)" = 9abc3bcc99ef10bfb68bbe56a9faf04a9f8b4653
-          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 45f419e441c36a549d60498aacf3c4ee54a4b6c6
+          test "$(git -C .recovery-provider rev-parse HEAD)" = 9f9a0c963492f8a3dedf422967895a45c79a7de3
+          test "$(git -C .recovery-provider rev-parse HEAD^{tree})" = 4072edbfcf11d946a3ceb78123832b8dd14ea921
           python3 -m venv "$RUNNER_TEMP/recovery-venv"
           "$RUNNER_TEMP/recovery-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
       - name: Verify exact original public fonts

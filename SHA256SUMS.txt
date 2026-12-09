@@ -2,7 +2,7 @@ eef15150f7881dd006886b3fd602a685ff2ed4e4fd799b946a40466f5b40e06a  ./.github/work
 36b83d79696602975a42bbfa77e2326e73c1eda7cded0da3a5b6fb2d1706c865  ./.github/workflows/fc08-production-consumer.yml
 47537374bf84a6209c1b395b382e0494e333a8b4cb2d5b0f0115fd836219da75  ./.github/workflows/fc08-real-consumer-consolidation.yml
 f0546c9310a21faf59f5ef297b8f81b681a9c11ba73a42616c7518d4d176a88a  ./.github/workflows/fc08-snapshot-synthetic.yml
-eda3a7cf719815d3851bf2db6bf07379f30d63d000ad01c5c7cacf33bd3a24e4  ./.github/workflows/operational-recovery.yml
+ca017867263d44b186bb03c42bd3975caf443b7dfa16a4f7e0508b807e4cdd02  ./.github/workflows/operational-recovery.yml
 0c5ae1d15b82e52c7b97ead3c46e4b75a111167594ba88d9b84b78cb93cbcba4  ./.gitignore
 ca63cdd75c8dd59b7ea613ad70f7f29509c8aa2bf2ac8ede75e889fc41d27efe  ./AGENTS.md
 9f353c82f89275c92bc8a3f14477cd9254405459326f8206916115b6e2fd0c85  ./CHANGELOG.md
@@ -269,7 +269,7 @@ f3b84c9627f82e8ca4844446e7eefc75413725f720f0fbeb78ff383b0732a319  ./docs/E2C-MAP
 ab992e704287198bce53e7d9fb2f2d440f54e9304f64e3258ddb99c4620cbad4  ./docs/NATIVE-ACCEPTANCE-C-R2.md
 ae9c7b272f399e0eb763c335d6a4b02088a52251a4c68692b82fad3355b2349a  ./docs/NATIVE-GATE-0.2.0.md
 78b00b5a16fc7e5f0dea30371e8d29e7632cd0bb6df3f201998bced6a9f3a7ad  ./docs/NATIVE-GATE.md
-87e68cd3e756a78bacc198518b9255c6ebebc1f5f3b469e0d6affe71015f3577  ./docs/OPERATIONAL-RECOVERY.md
+b89aee090dcf98c7ac8172de76f1a7fceddee7a8ce892f40f66aecc7be1f3588  ./docs/OPERATIONAL-RECOVERY.md
 8b2b574164b2b9abe81ba3df4f6cecf83140008dbdbb977c229b75c1833a44a5  ./docs/ORGANIC-MEMORY.md
 b2a534879e08c5f6b6655fdeb6d75ef9f6597b9688d37e9b03c483296ae114cd  ./docs/PERSISTENCE-D3.md
 eaf1d394087755ce021f9003cc4852f2b592ee649a335158ad7387eccc3724cf  ./docs/PILOT02-README.md
@@ -286,6 +286,7 @@ bad1ed96bf2bed2f32a9faef85150e955f61f56ba28c873f9a1d3d163955c273  ./docs/SESSION
 cede90f5271fdfcbdf55fd771fc258235916ae32528ec220b125f6c8bb792a53  ./docs/assets/digest-wordmark-black.svg
 7de34ddcda8a5dfa6025b6abbfb78006ce9dee29ec9b54ff08f5eeff341283eb  ./docs/assets/digest-wordmark-white.svg
 22d971e71fa51b3806adff88584a23d7df2a87f03dc7fedac47271f887724547  ./docs/pilot02-evidence/runtime-reuse.txt
+5e09063f7554d21e2e7da33a4d1bb372b6d9c9c1dcac1b9ce7a090099d026da5  ./docs/recovery/source-notification.yml.example
 1a64034f5a2a2a5976b07eba8f2d7b807e203b02c3a797e31610c9166665c911  ./docs/session-runtime.sha256
 c6c80aaed2cf95be17689428987d3f96c4603d04119aebf0d12e45b3a48963f5  ./e2b_mapping.py
 439df6997ebfdb33e5b8332fef7b5c37f5b73be062558a7202744fc93b6766d7  ./evidence/02/runtime-integrity.txt
