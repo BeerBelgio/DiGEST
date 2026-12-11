@@ -1,0 +1,79 @@
+name: MC01-C synthetic consumer qualification
+on:
+  push:
+    branches: [echo/mc01-c-synthetic]
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.ref == 'refs/heads/echo/mc01-c-synthetic' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'echo/mc01-c-synthetic')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 06ddb075644195823f93f37c3c9fa23409a9543b
+          path: .mc01-provider
+          persist-credentials: false
+      - name: Verify immutable application and provider pins
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD^)" = f55273913da028ba6ca73cf6c4097ddd21c66b1c
+          test "$(git rev-parse HEAD^^{tree})" = 817444628d05bc18a7e74b4d7d2a571efa8296ec
+          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' .github/workflows/mc01-consumer.yml qualification/mc01-consumer.py)"
+          test "$(git -C .mc01-provider rev-parse HEAD)" = 06ddb075644195823f93f37c3c9fa23409a9543b
+          test "$(git -C .mc01-provider rev-parse HEAD^{tree})" = fa8ded699ffac8d87593233bb21709c048b20b50
+          git diff --exit-code HEAD^ HEAD -- runtime development requirements.txt
+          echo 'EXACT APPLICATION / PROVIDER PASS'
+      - name: Prepare Ubuntu renderer (existing requirements)
+        run: |
+          python3 -m venv "$RUNNER_TEMP/mc01-venv"
+          "$RUNNER_TEMP/mc01-venv/bin/python" -m pip install --disable-pip-version-check -r requirements.txt
+      - name: Verify exact original public fonts
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, pathlib, urllib.request
+          root = pathlib.Path('runtime/resources/assets/fonts/m-plus-rounded-1c')
+          m = json.loads((root / 'manifest.json').read_bytes())
+          assert m['source_repository'] == 'BeerBelgio/beerbelgio.github.io'
+          assert m['source_commit'] == 'a2a6a2d7c5c3f94375ee62a907effc1a64e171bd'
+          assert m['source_path'] == 'assets/fonts/m-plus-rounded-1c'
+          base = 'https://raw.githubusercontent.com/BeerBelgio/beerbelgio.github.io/a2a6a2d7c5c3f94375ee62a907effc1a64e171bd/assets/fonts/m-plus-rounded-1c/'
+          names = {'m-plus-rounded-1c-latin-'+str(w)+'-normal.woff2' for w in (100,300,400,500,700,800,900)}
+          assert set(m['files']) == names | {'OFL.txt'}
+          for name, info in m['files'].items():
+              p = root / name
+              if p.exists():
+                  data = p.read_bytes()
+              else:
+                  assert name in names
+                  with urllib.request.urlopen(base+name, timeout=30) as r:
+                      data = r.read(info['bytes']+1)
+              assert len(data) == info['bytes']
+              assert hashlib.sha256(data).hexdigest() == info['sha256']
+              assert hashlib.sha1(b'blob '+str(len(data)).encode()+b'\0'+data).hexdigest() == info['git_blob']
+              if not p.exists():
+                  p.write_bytes(data)
+          print('7/7 font binaries and OFL verified')
+          PY
+      - name: Execute isolated synthetic matrix
+        run: |
+          set -eu
+          export PYTHONPATH="$PWD/.mc01-provider:$PWD/runtime:$PWD"
+          "$RUNNER_TEMP/mc01-venv/bin/python" -B qualification/mc01-consumer.py "$PWD/.mc01-provider/fixtures/mc01-consumer" "$RUNNER_TEMP/mc01-evidence"
+          git diff --exit-code HEAD -- runtime development requirements.txt
+          git -C .mc01-provider diff --exit-code HEAD
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: MC01-C-SYNTHETIC-NOT-LIVE
+          path: ${{ runner.temp }}/mc01-evidence/
+          if-no-files-found: error
+          retention-days: 30
