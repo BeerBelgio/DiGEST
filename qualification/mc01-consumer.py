@@ -83,8 +83,8 @@ def check_svg(svg, expected, fonts):
     assert not root.xpath(".//*[local-name()='text' or local-name()='script']")
     assert len(svg)<4*1024*1024
     desc=root.find(NS+"desc").text
-    for label,value in zip(LABELS,expected):
-        assert f"{label}: {value};" in desc+";", (label,value,desc)
+    expected_desc="Spatophillium Snapshot; synthetic review; "+"; ".join(f"{label}: {value}" for label,value in zip(LABELS,expected))+". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age."
+    assert desc==expected_desc, (desc,expected_desc)
     p=panel(root,fonts)
     widths={}
     f=fonts[800]

@@ -2,20 +2,18 @@ name: MC01-C synthetic consumer qualification
 on:
   push:
     branches: [echo/mc01-c-synthetic]
-  pull_request:
-    branches: [main]
-    types: [opened, synchronize]
 permissions:
   contents: read
 jobs:
   qualify:
-    if: github.ref == 'refs/heads/echo/mc01-c-synthetic' || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.head_ref == 'echo/mc01-c-synthetic')
+    if: github.event_name == 'push' && github.ref == 'refs/heads/echo/mc01-c-synthetic'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.sha }}
+          fetch-depth: 3
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -26,12 +24,12 @@ jobs:
       - name: Verify immutable application and provider pins
         run: |
           set -eu
-          test "$(git rev-parse HEAD^)" = f55273913da028ba6ca73cf6c4097ddd21c66b1c
-          test "$(git rev-parse HEAD^^{tree})" = 817444628d05bc18a7e74b4d7d2a571efa8296ec
-          test "$(git diff --name-only HEAD^ HEAD)" = "$(printf '%s\n' .github/workflows/mc01-consumer.yml qualification/mc01-consumer.py)"
+          test "$(git rev-parse HEAD~2)" = f55273913da028ba6ca73cf6c4097ddd21c66b1c
+          test "$(git rev-parse HEAD~2^{tree})" = 817444628d05bc18a7e74b4d7d2a571efa8296ec
+          test "$(git diff --name-only HEAD~2 HEAD)" = "$(printf '%s\n' .github/workflows/mc01-consumer.yml qualification/mc01-consumer.py)"
           test "$(git -C .mc01-provider rev-parse HEAD)" = 06ddb075644195823f93f37c3c9fa23409a9543b
-          test "$(git -C .mc01-provider rev-parse HEAD^{tree})" = fa8ded699ffac8d87593233bb21709c048b20b50
-          git diff --exit-code HEAD^ HEAD -- runtime development requirements.txt
+          test "$(git -C .mc01-provider rev-parse HEAD~2{tree})" = fa8ded699ffac8d87593233bb21709c048b20b50
+          git diff --exit-code HEAD~2 HEAD -- runtime development requirements.txt
           echo 'EXACT APPLICATION / PROVIDER PASS'
       - name: Prepare Ubuntu renderer (existing requirements)
         run: |
