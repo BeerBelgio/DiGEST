@@ -1,0 +1,89 @@
+name: MC01-PROD-C2H isolated hosted synthetic
+on:
+  push:
+    branches: [echo/mc01-prod-c2-hosted]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/echo/mc01-prod-c2-hosted' && github.repository_id == '1472046653' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: 7da8e502386efaaa3cc547b5bb423dcf6ce0ee64
+          path: .consumer
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 14fa3fed5d04cb7c63220051c19d3bf200a6cfad
+          path: .provider
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 9f47a9f9501ab21c8c95ffa9a47f66f31158ca64
+          path: .seed
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/BeerBelgio
+          ref: a5fdf5efb481cafb630a893384ae0e2f883727a7
+          path: .profile-seed
+          persist-credentials: false
+      - name: Native run identity and exact source binding
+        run: |
+          set -eu
+          test "$GITHUB_REPOSITORY" = BeerBelgio/DiGEST
+          test "$GITHUB_REPOSITORY_ID" = 1472046653
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_REF" = refs/heads/echo/mc01-prod-c2-hosted
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          printf 'NATIVE_RUN repo=%s ref=%s event=%s run=%s attempt=%s job=%s sha=%s tree=%s\n' "$GITHUB_REPOSITORY" "$GITHUB_REF" "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})"
+          test "$(git -C .consumer rev-parse HEAD)" = 7da8e502386efaaa3cc547b5bb423dcf6ce0ee64
+          test "$(git -C .consumer rev-parse HEAD^{tree})" = 3769259527b5c2878da23d55a02ab41c1733e5d2
+          test "$(git -C .provider rev-parse HEAD)" = 14fa3fed5d04cb7c63220051c19d3bf200a6cfad
+          test "$(git -C .provider rev-parse HEAD^{tree})" = 5a3a63afc7b1be8fb21e7359c7b716f411f788a2
+          test "$(git -C .provider rev-parse HEAD:mc01_prod_runtime.py)" = 9e0cb146a75a98c73df02a08300f015ca9a4e23b
+          test "$(git -C .provider rev-parse HEAD:mc01_prod_a.py)" = 45bd947363865eb1b95761a4c518b1328ff85a7e
+          test "$(git -C .provider rev-parse HEAD:.github/workflows/recovery-intake.yml)" = f89729ebd751664d68f30b913de01a4f252a40fd
+          test "$(git -C .provider rev-parse HEAD:MC01-X2-source-pins.json)" = 42287c6fa5dab7e8c63952c8866a95535954606f
+          test "$(git -C .seed rev-parse HEAD)" = 9f47a9f9501ab21c8c95ffa9a47f66f31158ca64
+          test "$(git -C .profile-seed rev-parse HEAD)" = a5fdf5efb481cafb630a893384ae0e2f883727a7
+          echo 'EXACT SOURCE BINDING PASS'
+      - name: Install existing renderer requirements and verify fonts
+        run: |
+          python3 -m venv "$RUNNER_TEMP/c2-venv"
+          "$RUNNER_TEMP/c2-venv/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r .consumer/requirements.txt
+          python3 - <<'PY'
+          import hashlib,json,pathlib,urllib.request
+          p=pathlib.Path('.consumer/runtime/resources/assets/fonts/m-plus-rounded-1c')
+          m=json.loads((p/'manifest.json').read_bytes())
+          assert (m['source_repository'],m['source_commit'],m['source_path'])==('BeerBelgio/beerbelgio.github.io','a2a6a2d7c5c3f94375ee62a907effc1a64e171bd','assets/fonts/m-plus-rounded-1c')
+          assert set(m['files'])=={'m-plus-rounded-1c-latin-'+str(w)+'-normal.woff2' for w in (100,300,400,500,700,800,900)}|{'OFL.txt'}
+          for name,i in m['files'].items():
+              f=p/name
+              if f.exists():raw=f.read_bytes()
+              else:
+                  assert name!='OFL.txt'
+                  url='https://raw.githubusercontent.com/'+m['source_repository']+'/'+m['source_commit']+'/'+m['source_path']+'/'+name
+                  with urllib.request.urlopen(url,timeout=30) as r:raw=r.read(i['bytes']+1)
+              assert len(raw)==i['bytes'] and hashlib.sha256(raw).hexdigest()==i['sha256']
+              assert hashlib.sha1(b'blob '+str(len(raw)).encode()+b'\0'+raw).hexdigest()==i['git_blob']
+              if not f.exists():f.write_bytes(raw)
+          print('7/7 font binaries and OFL verified')
+          PY
+      - name: Execute actual Recovery main against public synthetic local Git
+        run: |
+          set -eu
+          env -i HOME="$RUNNER_TEMP" PATH="/usr/bin:/bin" GIT_ALLOW_PROTOCOL=file \
+            "$RUNNER_TEMP/c2-venv/bin/python" -B qualification/hosted-synthetic.py \
+            "$PWD/.consumer" "$PWD/.provider" "$PWD/.seed" "$PWD/.profile-seed" "$RUNNER_TEMP/c2-report.json"
+          cat "$RUNNER_TEMP/c2-report.json"
