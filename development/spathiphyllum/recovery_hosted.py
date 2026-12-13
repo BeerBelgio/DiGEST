@@ -8,7 +8,8 @@ from fc08_github_writer import _informational
 from memory import require
 from operational_snapshot import parse
 from recovery_git import GitFiles, github_workspace, sealed, unseal
-from recovery_operational import FC08_COMMIT, FC08_PIN, SNAPSHOT, STATE_PATH, STORAGE, oid, read_state, validate_snapshot
+from recovery_operational import FC08_COMMIT, FC08_PIN, SNAPSHOT, STATE_PATH, STORAGE, oid, validate_snapshot
+from mc01_prod_runtime import consumer_state as read_state
 from recovery_standing import configured, now
 from snapshot_provider import encode, fields, hex64, sha
 from .recovery_consumer import Accepted, artistic_input, receive
