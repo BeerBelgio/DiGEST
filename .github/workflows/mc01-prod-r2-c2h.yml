@@ -1,0 +1,72 @@
+name: MC01-PROD-R2-C2H isolated hosted smoke
+on:
+  push:
+    branches: [echo/mc01-prod-r2-c2h]
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository_id == '1472046653' && github.event_name == 'push' && github.ref == 'refs/heads/echo/mc01-prod-r2-c2h' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Native run identity
+        run: |
+          set -eu
+          test "$GITHUB_REPOSITORY" = BeerBelgio/DiGEST
+          test "$GITHUB_REPOSITORY_ID" = 1472046653
+          test "$GITHUB_REF" = refs/heads/echo/mc01-prod-r2-c2h
+          test "$GITHUB_EVENT_NAME" = push
+          test "$GITHUB_RUN_ATTEMPT" = 1
+          test "$GITHUB_SHA" = "$GITHUB_WORKFLOW_SHA"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git cat-file commit HEAD | sed -n 's/^parent //p' | head -1)" = b61203a9dc2eead7c264c58501a10fb3e7f756ba
+          printf 'NATIVE_RUN repo=%s ref=%s event=%s run=%s attempt=%s job=%s sha=%s tree=%s\n' "$GITHUB_REPOSITORY" "$GITHUB_REF" "$GITHUB_EVENT_NAME" "$GITHUB_RUN_ID" "$GITHUB_RUN_ATTEMPT" "$GITHUB_JOB" "$GITHUB_SHA" "$(git rev-parse HEAD^{tree})"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 380add9175bc0eb5e3729d92decb31fd536d2e64
+          path: .r2c2h/db
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: b61203a9dc2eead7c264c58501a10fb3e7f756ba
+          path: .r2c2h/dg
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/DataBrag
+          ref: 9f47a9f9501ab21c8c95ffa9a47f66f31158ca64
+          path: .r2c2h/raw-db
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: BeerBelgio/BeerBelgio
+          ref: a5fdf5efb481cafb630a893384ae0e2f883727a7
+          path: .r2c2h/profile
+          persist-credentials: false
+      - name: Exact source binding, Linux dependencies and fonts
+        run: |
+          set -eu
+          python313="$(find "$RUNNER_TOOL_CACHE/Python" -maxdepth 4 -path '*/3.13.*/x64/bin/python3.13' | sort -V | tail -1)"
+          test -n "$python313" && test -x "$python313"
+          "$python313" -c 'import sys; assert sys.version_info[:2]==(3,13); print(sys.version)'
+          "$python313" -B qualification/r2c2h/prepare.py "$PWD/.r2c2h"
+          "$python313" -m venv "$RUNNER_TEMP/r2c2h-venv"
+          "$RUNNER_TEMP/r2c2h-venv/bin/python" -m pip install --disable-pip-version-check --only-binary=:all: -r .r2c2h/dg/requirements.txt
+          "$RUNNER_TEMP/r2c2h-venv/bin/python" -m pip freeze
+      - name: One v3 consumer smoke in credential-free local Git
+        run: |
+          set -eu
+          work="$PWD/.r2c2h"
+          script="$PWD/qualification/r2c2h/smoke.py"
+          mkdir -p "$work/fixture-tmp" "$work/home"
+          cd "$work/db"
+          env -i HOME="$work/home" PATH="/usr/bin:/bin" LANG=C.UTF-8 TMPDIR="$work/fixture-tmp" \
+            GIT_CONFIG_NOSYSTEM=1 GIT_CONFIG_GLOBAL=/dev/null GIT_TERMINAL_PROMPT=0 GIT_ALLOW_PROTOCOL=file \
+            PYTHONDONTWRITEBYTECODE=1 PYTHONPATH="$work/db:$work/db/mc01-i4-kit/tests:$work/dg/runtime:$work/dg" \
+            RECOVERY_SEED_FILE="$work/seed.json" \
+            "$RUNNER_TEMP/r2c2h-venv/bin/python" -B "$script" "$work" "$RUNNER_TEMP/r2c2h-report.json"
