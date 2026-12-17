@@ -1,0 +1,86 @@
+# Native owner release relay. Disabled until explicit environment approval.
+# No checkout or execution of the original release's code with App privileges.
+name: Signal DataBrag after owner milestone receipt
+on:
+  workflow_run:
+    workflows: ['MC01 milestone original receipt']
+    types: [completed]
+permissions: {}
+jobs:
+  notify:
+    if: >-
+      github.repository_id == '1472046653' && github.repository == 'BeerBelgio/DiGEST' &&
+      github.ref == 'refs/heads/main' && github.run_attempt == '1' &&
+      vars.MC01_OWNER_RELAY_ENABLED == 'yes' &&
+      github.event.workflow_run.workflow_id == 453830964 &&
+      github.event.workflow_run.event == 'release' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.run_attempt == 1 &&
+      github.event.workflow_run.actor.id == 310602177 &&
+      github.event.workflow_run.triggering_actor.id == 310602177 &&
+      github.event.workflow_run.head_repository.id == 1472046653
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    environment: recovery-source-notification
+    permissions:
+      actions: read
+    steps:
+      - name: Verify completed original and reduce to a typed locator
+        id: locator
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          jq -ce '
+            select(.action == "completed" and .repository.id == 1472046653 and
+                   .repository.full_name == "BeerBelgio/DiGEST")
+            | .workflow_run
+            | select(.workflow_id == 453830964 and .path == ".github/workflows/mc01-controlled-receipt.yml" and
+                     .event == "release" and .status == "completed" and .conclusion == "success" and
+                     .run_attempt == 1 and .actor.id == 310602177 and .triggering_actor.id == 310602177 and
+                     .repository.id == 1472046653 and .head_repository.id == 1472046653 and
+                     (.id|type == "number") and (.id|tostring|test("^[1-9][0-9]{0,19}$")) and
+                     (.head_sha|test("^[a-f0-9]{40}$")))
+            | {id,workflow_id,path,event,status,conclusion,run_attempt,head_sha,
+               actor:.actor.id,triggering_actor:.triggering_actor.id,
+               repository:.repository.id,head_repository:.head_repository.id}
+          ' "$GITHUB_EVENT_PATH" > "$RUNNER_TEMP/owner-relay-event.json"
+          run="$(jq -er '.id|tostring' "$RUNNER_TEMP/owner-relay-event.json")"
+          gh api --method GET "repos/BeerBelgio/DiGEST/actions/runs/$run" > "$RUNNER_TEMP/owner-relay-readback.json"
+          jq -e --slurpfile original "$RUNNER_TEMP/owner-relay-event.json" '
+            ({id,workflow_id,path,event,status,conclusion,run_attempt,head_sha,
+              actor:.actor.id,triggering_actor:.triggering_actor.id,
+              repository:.repository.id,head_repository:.head_repository.id}) == $original[0]
+          ' "$RUNNER_TEMP/owner-relay-readback.json" >/dev/null
+          jq -n --arg native "$run" '{ref:"main",inputs:{source:"1472046653",kind:"milestone-owner",native:$native}}' > "$RUNNER_TEMP/owner-relay-notice.json"
+          echo 'dispatch=yes' >> "$GITHUB_OUTPUT"
+      - name: Require existing Intake App credential
+        if: steps.locator.outputs.dispatch == 'yes'
+        env:
+          INTAKE_PRIVATE_KEY: ${{ secrets.RECOVERY_INTAKE_PRIVATE_KEY }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ ! "$INTAKE_PRIVATE_KEY" =~ [^[:space:]] ]]; then
+            echo '::error::Scoped Intake App credential unavailable'
+            exit 1
+          fi
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc
+        id: app
+        if: steps.locator.outputs.dispatch == 'yes'
+        with:
+          client-id: ${{ vars.RECOVERY_INTAKE_CLIENT_ID }}
+          private-key: ${{ secrets.RECOVERY_INTAKE_PRIVATE_KEY }}
+          owner: BeerBelgio
+          repositories: DataBrag
+          permission-actions: write
+      - name: Notify fixed DataBrag Intake
+        if: steps.locator.outputs.dispatch == 'yes'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          gh api --method POST repos/BeerBelgio/DataBrag/actions/workflows/recovery-intake.yml/dispatches --input "$RUNNER_TEMP/owner-relay-notice.json" >/dev/null
+          echo 'NATIVE_OWNER_RELAY_DISPATCHED'

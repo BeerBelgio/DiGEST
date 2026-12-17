@@ -1,0 +1,25 @@
+name: Native owner relay isolated qualification
+on:
+  push:
+    branches: ['echo/des30-owner-release-relay-isolated']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository_id == '1472046653' && github.event_name == 'push' && github.ref == 'refs/heads/echo/des30-owner-release-relay-isolated' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Exact relay files and offline locator cases
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          grep -E '  (\.github/workflows/(mc01-owner-release-relay|des30-owner-relay-qualification)\.yml|tests/test_mc01_owner_relay\.py|docs/MC01-OWNER-RELAY\.md)$' SHA256SUMS.txt > "$RUNNER_TEMP/owner-relay-sums"
+          test "$(wc -l < "$RUNNER_TEMP/owner-relay-sums")" = 4
+          sha256sum --status -c "$RUNNER_TEMP/owner-relay-sums"
+          python3 -B tests/test_mc01_owner_relay.py -v
+          echo "NATIVE_OWNER_RELAY_ISOLATED_PASS commit=$GITHUB_SHA run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT credit=0"
