@@ -1,0 +1,32 @@
+name: DiGEST 0.16.0 editorial qualification
+on:
+  push:
+    branches: ['echo/digest-0.16.0-editorial-alignment']
+permissions:
+  contents: read
+jobs:
+  qualify:
+    if: github.repository_id == '1472046653' && github.event_name == 'push' && github.ref == 'refs/heads/echo/digest-0.16.0-editorial-alignment' && github.run_attempt == '1'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact editorial scope and full manifests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 04fbfe6e1724167e4d845e29f1aa298bb39f6858
+          printf '%s\n' '.github/workflows/digest-016-editorial-qualification.yml' CHANGELOG.md README.md SHA256SUMS.txt VERSION.json docs/RELEASE-0.16.0.md | LC_ALL=C sort > "$RUNNER_TEMP/expected"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          test "$(wc -l < SHA256SUMS.txt)" = 399
+          sha256sum --strict -c SHA256SUMS.txt
+          (cd application && test "$(wc -l < SHA256SUMS.txt)" = 176 && sha256sum --strict -c SHA256SUMS.txt)
+          (cd application/core && test "$(wc -l < SHA256SUMS.txt)" = 157 && sha256sum --strict -c SHA256SUMS.txt)
+          python3 -c 'import json; v=json.load(open("VERSION.json")); assert v["version"]=="0.16.0" and v["application_version"]=="0.14.0" and v["frozen_core_version"]=="0.13.0" and v["automation_active"] is True and v["release_authorized"] is False and v["native_owner_publication"]=="ZERO_DURABLE_END_TO_END_NOT_RUN"'
+          python3 -B tests/test_mc01_owner_relay.py -v
+          echo "DIGEST_016_EDITORIAL_PASS root=399/399 application=176/176 core=157/157 commit=$GITHUB_SHA run=$GITHUB_RUN_ID attempt=$GITHUB_RUN_ATTEMPT credit=0"
