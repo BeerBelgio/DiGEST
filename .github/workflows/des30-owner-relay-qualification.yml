@@ -14,6 +14,15 @@ jobs:
         with:
           ref: ${{ github.sha }}
           persist-credentials: false
+      - name: Reconcile all declared integrity manifest entries
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(wc -l < SHA256SUMS.txt)" = 397
+          sha256sum --strict -c SHA256SUMS.txt
+          (cd application && test "$(wc -l < SHA256SUMS.txt)" = 176 && sha256sum --strict -c SHA256SUMS.txt)
+          (cd application/core && test "$(wc -l < SHA256SUMS.txt)" = 157 && sha256sum --strict -c SHA256SUMS.txt)
+          echo "DIGEST_MANIFEST_RECONCILIATION_PASS root=397/397 application=176/176 core=157/157 commit=$GITHUB_SHA"
       - name: Exact relay files and offline locator cases
         run: |
           set -euo pipefail
