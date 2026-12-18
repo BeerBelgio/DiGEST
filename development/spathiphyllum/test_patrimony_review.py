@@ -4,10 +4,38 @@ from pathlib import Path
 import json
 from xml.etree import ElementTree as ET
 from copy import deepcopy
-from projection import project, sha, GAUGES
+from projection import project, sha, GAUGES, read
 from .patrimony_review import review
 
 class PatrimonyReview(unittest.TestCase):
+    def test_persisted_display(self):
+        raw = Path(os.environ['PATRIMONY_REVIEW_FILE']).read_bytes()
+        pin = os.environ['PATRIMONY_REVIEW_PIN']
+        doc = read(raw, pin)
+        original = Path(os.environ['PATRIMONY_LEGACY']).read_bytes()
+        self.assertEqual(doc['legacy'].encode(), original)
+        self.assertFalse(doc['publication_authorized'])
+        self.assertEqual(doc['credit_delta'], 0)
+        svg, mapping, display, _ = review(raw, pin)
+        fixture = json.loads(Path(os.environ['PATRIMONY_AGGREGATE']).read_bytes())
+        baseline = project(original, sha(original), fixture)
+        first, layout, panel, _ = review(baseline, sha(baseline))
+        self.assertEqual(len(mapping), 10)
+        self.assertEqual(mapping, layout)
+        self.assertEqual(list(display), list(panel))
+        desc = ET.fromstring(svg).find('{http://www.w3.org/2000/svg}desc').text
+        self.assertIn('non-live', desc)
+        for k, value in display.items():
+            expected = str(doc['observation']['metrics'][k]) if k in GAUGES else panel[k]
+            self.assertEqual(value, expected)
+            self.assertIn(k + ': ' + expected, desc)
+        self.assertTrue(svg == review(raw, pin)[0])
+        if doc['observation'] == fixture:
+            self.assertTrue(first == svg)
+        with self.assertRaises(ValueError):
+            review(raw + b' ', pin)
+        print('PATRIMONY_RENDER_PASS nuclei=10 metrics=8 replay=equal svg=' + sha(svg))
+
     def test_exact_display(self):
         raw=Path(os.environ['PATRIMONY_LEGACY']).read_bytes()
         a=json.loads(Path(os.environ['PATRIMONY_AGGREGATE']).read_text())
