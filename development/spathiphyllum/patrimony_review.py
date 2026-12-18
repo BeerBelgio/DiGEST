@@ -1,0 +1,14 @@
+"""Non-live dual-reader adapter; retains the original renderer and publisher."""
+import json
+from .snapshot_garden import _render_doc, E
+from projection import LABELS, read
+
+def review(raw, pin):
+    doc=read(raw,pin)
+    legacy=json.loads(doc['legacy'])
+    metrics=doc['metrics']
+    display={k:('N/A' if metrics[k]['value'] is None else str(metrics[k]['value'])+
+                (' F' if metrics[k]['mode']=='BASELINE_ONLY' else '')) for k in LABELS}
+    # Native geometry is unchanged; replace only the panel before strict outlining.
+    return _render_doc(legacy, centric=True, profile=E._ReviewProfile.REAL_INFORMATIONAL,
+                       patrimony_display=display)

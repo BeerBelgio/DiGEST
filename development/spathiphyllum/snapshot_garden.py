@@ -65,10 +65,12 @@ def render_doc(doc, *, centric=True):
     return _render_doc(doc, centric=centric, profile=E._ReviewProfile.SYNTHETIC)
 
 
-def _render_doc(doc, *, centric=True, profile):
+def _render_doc(doc, *, centric=True, profile, patrimony_display=None):
+    if patrimony_display is not None and (profile is not E._ReviewProfile.REAL_INFORMATIONAL or tuple(patrimony_display) != E.PATRIMONY_LABELS):
+        raise ValueError("Patrimony is non-live review only")
     if profile in (E._ReviewProfile.REAL_INFORMATIONAL, E._ReviewProfile.PRODUCTION):
         accepted_policies = ("FC08-INFORMATIONAL/1",)
-        if profile is E._ReviewProfile.PRODUCTION:
+        if profile is E._ReviewProfile.PRODUCTION or patrimony_display is not None:
             accepted_policies += ("DES-RECOVERY/1",)
         if not centric or doc["synthetic"] is not False or doc["policy"] not in accepted_policies:
             raise ValueError("Real review profile mismatch")
@@ -151,6 +153,15 @@ def _render_doc(doc, *, centric=True, profile):
         size = min(float(node.get("font-size")), 112 * font["head"].unitsPerEm / units)
         node.set("font-size", str(size))
         node.set("letter-spacing", "0")
+    if patrimony_display is not None:
+        display = patrimony_display
+        for i,k in enumerate(E.PATRIMONY_LABELS):
+            for node, value in ((texts[1+i*2], k), (texts[2+i*2], display[k])):
+                node.text = value
+                font = fonts[min(fonts, key=lambda w: abs(w-float(node.get("font-weight","400"))))]
+                units = sum(font["hmtx"].metrics[font.getBestCmap()[ord(c)]][0] for c in value)
+                node.set("font-size", str(min(float(node.get("font-size")),112*font["head"].unitsPerEm/units)))
+                node.set("letter-spacing","0")
     root.set("data-lifecycle-contract", POLICY)
     root.set("data-source-contract", profile.value)
     exporter = (E.export_real_review_svg if profile is E._ReviewProfile.REAL_INFORMATIONAL
@@ -158,7 +169,9 @@ def _render_doc(doc, *, centric=True, profile):
     export_args = dict(private_ids=tuple(row["id"] for row,_ in pairs),
                        font_loader=lambda: fonts,
                        world=evidence["world"] if centric else None)
-    if profile is E._ReviewProfile.PRODUCTION:
+    if patrimony_display is not None:
+        svg = E.export_patrimony_review_svg(ET.tostring(root, encoding="utf-8"), display, **export_args)
+    elif profile is E._ReviewProfile.PRODUCTION:
         svg, proof = E.export_production_pair(ET.tostring(root, encoding="utf-8"), display,
                                               **export_args)
         evidence["profile_equivalence"] = proof
