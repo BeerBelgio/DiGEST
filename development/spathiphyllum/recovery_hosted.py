@@ -14,7 +14,8 @@ from mc01_prod_milestone import validate_snapshot
 from recovery_standing import configured, now
 from snapshot_provider import encode, fields, hex64, sha
 from .recovery_consumer import Accepted, artistic_input, receive
-from .recovery_publisher import SVG, promote_exact
+from .recovery_publisher import SVG, profile_file, promote_exact
+from .garden_report import REPORT, update_report
 from . import patrimony_cycle as garden
 
 PROFILE_SEED = 'a5fdf5efb481cafb630a893384ae0e2f883727a7'
@@ -50,7 +51,10 @@ def restore(files):
     if 'patrimony' in state:
         base += ' patrimony'
         record = garden.checkpoint.validate(state['patrimony'])
-        require(state['receipt']['processed'].get('census') == record['observation_sha256'],
+        processed = state['receipt']['processed']
+        require(processed.get('panel_format', garden.PANEL_FORMAT) == garden.PANEL_FORMAT,
+                'unknown panel format')
+        require(processed.get('census') == record['observation_sha256'],
                 'stored census binding')
     else:
         require('census' not in state['receipt']['processed'], 'missing stored census')
@@ -106,10 +110,13 @@ def render_production(doc, *, record=None):
 
 
 def render_cycle(store, source, request, first_candidate, profile_head, profile_pin, renderer=render_production,
-                 before_save=None, garden_mode='off'):
+                 before_save=None, garden_mode='off', profile_report=None):
     source_files = input_files(source, request)
     raw = source_files[SNAPSHOT]
     census = garden.admitted(source_files, garden_mode)
+    report = None
+    if census is not None:
+        report = update_report(profile_report, validate_snapshot(raw, request['pin']), census)
     changed = census is not None
     head, files = store.current()
     standing = request.get('standing', '')
@@ -118,13 +125,19 @@ def render_cycle(store, source, request, first_candidate, profile_head, profile_
         require(standing or not prior.get('standing'), 'standing authority revoked; last-good held')
         require(profile_pin in (prior['profile']['before'], prior['svg_pin']), 'profile artwork drift')
         changed = garden.transition(prior.get('patrimony'), census, garden_mode)
+        # Migrate the previous exact-digit panel once, even on an identical census.
+        if census is not None and 'panel_format' not in prior['receipt']['processed']:
+            changed = True
         if prior['snapshot'] == request['pin'] and not changed:
             # Neither a newer storage commit nor reapproval of the same
             # independently verified bytes requires recomputing the artwork.
             require(sha(raw) == prior['snapshot'], 'snapshot drift')
-            if (prior['authority'], prior.get('standing', '')) != (request['authority'], standing):
+            pending = dict(prior, authority=request['authority'], standing=standing)
+            if report is not None and (report != profile_report or profile_pin != prior['svg_pin']):
+                pending['profile'] = dict(expected=profile_head, before=profile_pin)
+            if pending != prior:
                 require(source.head() == request['commit'], 'authority superseded during replay')
-                updated = {**files, RECEIPT: sealed(dict(prior, authority=request['authority'], standing=standing))}
+                updated = {**files, RECEIPT: sealed(pending)}
                 if before_save is not None:
                     before_save()
                 head = store.save(head, updated)
@@ -158,12 +171,11 @@ def profile_version(work, url, git, *, seed=False):
     head = PROFILE_SEED if seed else ref.head()
     require(head is not None, 'profile missing')
     ref.g('fetch', '--depth=1', '--no-tags', url, head)
-    require(int(ref.g('cat-file', '-s', head + ':' + SVG)) <= 4 * 1024 * 1024, 'profile SVG bound')
-    return head, ref.g('show', head + ':' + SVG)
+    return head, profile_file(work, git, head, SVG)
 
 
 def rollback(e, event):
-    """Owner-pinned forward restoration. Same SVG-only CAS as publication."""
+    """Owner-pinned forward restoration. Paired rollback also pins both report versions."""
     import base64
 
     require(e.get('RECOVERY_MODE') == 'rollback' and e.get('GITHUB_REPOSITORY_ID') == REPOSITORY_ID and
@@ -174,18 +186,27 @@ def rollback(e, event):
             'rollback requires explicit owner authority')
     raw = base64.b64decode(e['RECOVERY_ROLLBACK_B64'], validate=True)
     decision = parse(raw, e['RECOVERY_ROLLBACK_SHA256'])
-    fields(decision, 'expected expected_svg prior prior_svg')
+    paired = 'expected_report' in decision
+    fields(decision, 'expected expected_svg prior prior_svg' +
+           (' expected_report prior_report' if paired else ''))
     for name in ('expected', 'prior'):
         oid(decision[name])
     for name in ('expected_svg', 'prior_svg'):
         hex64(decision[name])
     with github_workspace('BeerBelgio/BeerBelgio', e['GH_TOKEN']) as (work, url, git):
         git(work, 'fetch', '--depth=1', '--no-tags', url, decision['prior'])
-        selector = decision['prior'] + ':' + SVG
-        require(int(git(work, 'cat-file', '-s', selector)) <= 4 * 1024 * 1024, 'rollback SVG bound')
-        svg = git(work, 'show', selector)
+        svg = profile_file(work, git, decision['prior'], SVG)
+        git(work, 'fetch', '--depth=1', '--no-tags', url, decision['expected'])
+        current = profile_file(work, git, decision['expected'], REPORT)
+        report = None
+        if paired:
+            report = profile_file(work, git, decision['prior'], REPORT)
+            require((sha(current), sha(report)) == (decision['expected_report'], decision['prior_report']),
+                    'rollback report mismatch')
+        else:
+            require(b'<!-- garden:' not in current, 'paired rollback required')
         status, _ = promote_exact(work, url, git, 'refs/heads/main', decision['expected'],
-                                  decision['expected_svg'], svg, decision['prior_svg'])
+                                  decision['expected_svg'], svg, decision['prior_svg'], report=report)
         print(status)
 
 def main(mode):
@@ -213,6 +234,8 @@ def main(mode):
             with github_workspace('BeerBelgio/BeerBelgio', e['GH_TOKEN'] if mode == 'publish' else None,
                                   metadata_token=read_token) as (pw, pu, pg):
                 profile_head, profile_bytes = profile_version(pw, pu, pg)
+                profile_report = (profile_file(pw, pg, profile_head, REPORT)
+                                  if garden_mode == 'active' else None)
                 if mode == 'render':
                     def first():
                         seed_reader = GitFiles(dw, du, dg, 'refs/heads/snapshot-output', (SNAPSHOT,))
@@ -220,7 +243,8 @@ def main(mode):
                         _, artwork = profile_version(pw, pu, pg, seed=True)
                         return bootstrap(seed, artwork)
 
-                    head, state = render_cycle(store, source, request, first, profile_head, sha(profile_bytes), before_save=before_save, garden_mode=garden_mode)
+                    head, state = render_cycle(store, source, request, first, profile_head, sha(profile_bytes), before_save=before_save,
+                                               garden_mode=garden_mode, profile_report=profile_report)
                     with open(e['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
                         print('render_head=' + head, file=stream)
                     print(state)
@@ -240,15 +264,24 @@ def main(mode):
                     require((state['authority'], state['snapshot'], state.get('standing', '')) ==
                             (request['authority'], request['pin'], request.get('standing', '')),
                             'publication request mismatch')
-                    if sha(profile_bytes) == state['svg_pin']:
-                        print('SVG_NOOP')
+                    report = None
+                    if census is not None:
+                        require(state['receipt']['processed'].get('panel_format') == garden.PANEL_FORMAT,
+                                'editorial refresh required')
+                        report = update_report(profile_report, validate_snapshot(raw, state['snapshot']), census)
+                    if sha(profile_bytes) == state['svg_pin'] and (report is None or report == profile_report):
+                        print('SVG_NOOP' if report is None else 'GARDEN_NOOP')
                         return
                     require(profile_head == state['profile']['expected'], 'profile moved; reconcile')
-                    require(source.head() == request['commit'] and store.head() == head and
-                            public.head() == public_head, 'source moved before publish')
-                    before_save()
+
+                    def check_publication():
+                        require(source.head() == request['commit'] and store.head() == head and
+                                public.head() == public_head, 'source moved before publish')
+                        before_save()
+
                     status, _ = promote_exact(pw, pu, pg, 'refs/heads/main', profile_head,
-                                              state['profile']['before'], candidate.svg, state['svg_pin'])
+                                              state['profile']['before'], candidate.svg, state['svg_pin'],
+                                              report=report, before_push=check_publication)
                     print(status)
 
 

@@ -45,4 +45,14 @@ def display(doc, record):
     from .snapshot_garden import panel
     legacy = panel(doc)
     gauges = checkpoint.validate(record)['observation']['metrics']
-    return {k: str(gauges[k]) if k in GAUGES else legacy[k] for k in LABELS}
+    values = {k: str(gauges[k]) if k in GAUGES else legacy[k] for k in LABELS}
+    values['LOC'] = compact_loc(gauges['LOC'])
+    return values
+
+
+PANEL_FORMAT = 'loc-k/1'
+
+
+def compact_loc(value):
+    # Keep one decimal, truncated, with no floating point conversion.
+    return str(value) if value < 1000 else f'{value // 1000}.{value // 100 % 10}K'

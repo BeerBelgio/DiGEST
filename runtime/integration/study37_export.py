@@ -403,9 +403,12 @@ def _export_snapshot_svg(private_bytes, display, *, private_ids, font_loader, wo
         raise ValueError("Invalid Patrimony export profile")
     if not isinstance(display, dict) or tuple(display) != labels:
         raise ValueError("Snapshot panel inventory")
-    if any(type(v) is not str or not re.fullmatch(r"(?:N/A|[0-9]{1,16}(?: F)?)", v)
-           for v in display.values()):
-        raise ValueError("Snapshot panel display")
+    for key, value in display.items():
+        pattern = r"(?:N/A|[0-9]{1,16}(?: F)?)"
+        if labels == PATRIMONY_LABELS and key == "LOC":
+            pattern = r"(?:0|[1-9][0-9]{0,2}|[1-9][0-9]{0,12}\.[0-9]K)"
+        if type(value) is not str or not re.fullmatch(pattern, value):
+            raise ValueError("Snapshot panel display")
     root = _parse(private_bytes)
     nodes = root.xpath(".//*[local-name()='text']")
     expected = [v for k in labels for v in (k, display[k])] + [REAL_REVIEW_FOOTER if profile is _ReviewProfile.REAL_INFORMATIONAL else CENTRIC_FOOTER if world is not None else SNAPSHOT_FOOTER]

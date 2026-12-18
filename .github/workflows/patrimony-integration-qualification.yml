@@ -1,12 +1,12 @@
 name: Patrimony Garden isolated qualification
 on:
   push:
-    branches: [echo/mc02-patrimony-integration]
+    branches: [echo/garden-editorial-alignment]
 permissions:
   contents: read
 jobs:
   qualify:
-    if: github.repository_id == '1472046653' && github.ref == 'refs/heads/echo/mc02-patrimony-integration' && github.run_attempt == 1
+    if: github.repository_id == '1472046653' && github.ref == 'refs/heads/echo/garden-editorial-alignment' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: 0438940614791ca45b7ca3f7fd15be1f9a8a0ddf
+          ref: 77c875405de2b47f72d37f95307cd5b71410cb10
           path: .patrimony-provider
           persist-credentials: false
       - name: Prepare Ubuntu renderer
@@ -32,7 +32,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git -C .patrimony-provider rev-parse HEAD)" = 0438940614791ca45b7ca3f7fd15be1f9a8a0ddf
+          test "$(git -C .patrimony-provider rev-parse HEAD)" = 77c875405de2b47f72d37f95307cd5b71410cb10
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=0075c8253e557e985444188056eb96b403b67b0f' > "$RUNNER_TEMP/legacy.json"
           echo "f04ec110540309dff93d9f374d72bba109f31cac9fc7118ec66848939a94b45f  $RUNNER_TEMP/legacy.json" | sha256sum -c -
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/checkpoint.json?ref=2c7daaff3496d46446d65b8d7ca102ee0ea18ba9' > "$RUNNER_TEMP/r2-checkpoint.json"
@@ -42,6 +42,14 @@ jobs:
           test "$(git hash-object "$RUNNER_TEMP/prior.json")" = 328c28fce2232d23386ca4c57a42871bcc96b60b
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/git/blobs/eebd11e8d368f816a83bfc2e55853815b7d77866' > "$RUNNER_TEMP/prior.svg"
           echo "fec7cbc8c95250f77ad5113bd1f1bf0e13aaf1b1cd3c336cece90c9fddf3643f  $RUNNER_TEMP/prior.svg" | sha256sum -c -
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/contents/processed.json?ref=d6b609fe2d17a26ca597d4177115f00549d6a6fa' > "$RUNNER_TEMP/live.json"
+          echo "dddb0cb6cb13fc19101cd4f564f9716041a3c545b6796767d8b4ce57667f745d  $RUNNER_TEMP/live.json" | sha256sum -c -
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/git/blobs/7d9bed37389c8a1050de57a945a4f91534cdc639' > "$RUNNER_TEMP/live.svg"
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/checkpoint.json?ref=21e4b4d003658150279dd99998965a703c271681' > "$RUNNER_TEMP/live-state.json"
+          test "$(git hash-object "$RUNNER_TEMP/live-state.json")" = 3f1acf930df30a9d92c59124c6aeccdd23698f1c
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=21e4b4d003658150279dd99998965a703c271681' > "$RUNNER_TEMP/live-snapshot.json"
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/beerbelgio/contents/ABOUT-GARDEN.md?ref=3b932513e0cce86ebbadd07c76a747868542d436' > "$RUNNER_TEMP/profile.md"
+          echo "574be7be05ebfe840c3c79c061f69e687c7eebd568df6bee5750a043bfbce634  $RUNNER_TEMP/profile.md" | sha256sum -c -
       - name: Exercise pinned Intake and read back its stored R3 fixture
         working-directory: .patrimony-provider
         env:
@@ -77,3 +85,4 @@ jobs:
           "$RUNNER_TEMP/review-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_patrimony_review
           "$RUNNER_TEMP/review-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_recovery_consumer
           "$RUNNER_TEMP/review-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_garden_cycle
+          "$RUNNER_TEMP/review-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_garden_editorial

@@ -34,8 +34,9 @@ def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=No
                'source_cutoffs': [[s['source_id'], s['kind'], s['cutoff']] for s in doc['sources']]}
     inputs = artistic_input(doc)
     if garden_record is not None:
-        from .patrimony_cycle import display
+        from .patrimony_cycle import PANEL_FORMAT, display
         inputs['panel'] = display(doc, garden_record)
+        current['panel_format'] = PANEL_FORMAT
         current['census'] = garden_record['observation_sha256']
     artistic = sha(encode(inputs))
     require((last_good is None) == (last_good_pin is None), 'last-good authority missing')
@@ -53,7 +54,9 @@ def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=No
                 require(current == observed, 'snapshot origin conflict')
                 return 'REPLAY', last_good
             require(current['cutoff'] == observed['cutoff'] and a == b
-                    and current.get('census') != observed.get('census'), 'invalid panel transition')
+                    and (current.get('census') != observed.get('census')
+                         or (garden_record is not None and 'panel_format' not in observed)),
+                    'invalid panel transition')
         else:
             require(instant(current['cutoff']) > instant(observed['cutoff']), 'stale or conflicting cutoff')
         if artistic == previous['artistic_sha256']:

@@ -27,6 +27,10 @@ class PatrimonyReview(unittest.TestCase):
         self.assertIn('non-live', desc)
         for k, value in display.items():
             expected = str(doc['observation']['metrics'][k]) if k in GAUGES else panel[k]
+            if k == 'LOC':
+                loc = int(expected)
+                if loc >= 1000:
+                    expected = f'{loc//1000}.{(loc%1000)//100}K'
             self.assertEqual(value, expected)
             self.assertIn(k + ': ' + expected, desc)
         self.assertTrue(svg == review(raw, pin)[0])
@@ -42,7 +46,7 @@ class PatrimonyReview(unittest.TestCase):
         p=project(raw,sha(raw),a)
         svg,mapping,display,proof=review(p,sha(p))
         self.assertEqual(list(display),['RELEASES','COMMITS','MERGES','SOURCE FILES','LOC','DOCS','PROJECTS','ACTIVITIES'])
-        self.assertEqual([display[k] for k in GAUGES],['623','97109','361'])
+        self.assertEqual([display[k] for k in GAUGES],['623','97.1K','361'])
         desc=ET.fromstring(svg).find('{http://www.w3.org/2000/svg}desc').text
         for k,v in display.items(): self.assertIn(k+': '+v,desc)
         self.assertIn('non-live',desc)
