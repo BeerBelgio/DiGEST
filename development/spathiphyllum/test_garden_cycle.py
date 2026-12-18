@@ -16,6 +16,7 @@ from snapshot_provider import sha
 from . import patrimony_cycle as garden
 from . import recovery_hosted as h
 from .recovery_publisher import promote_exact, SVG
+from .garden_report import REPORT, update_report
 
 
 class Cycle(unittest.TestCase):
@@ -48,7 +49,7 @@ class Cycle(unittest.TestCase):
 
         source = storage('data', (STATE, SNAPSHOT))
         store = storage('digest', (h.RECEIPT, h.OUTPUT))
-        profile = storage('profile', (SVG,))
+        profile = storage('profile', (SVG, REPORT))
         seed = {STATE: Path(os.environ['PATRIMONY_CHECKPOINT']).read_bytes(),
                 SNAPSHOT: Path(os.environ['PATRIMONY_LEGACY']).read_bytes()}
         prior = {h.RECEIPT: (Path(os.environ['RUNNER_TEMP'])/'prior.json').read_bytes(),
@@ -57,7 +58,7 @@ class Cycle(unittest.TestCase):
         self.assertEqual(sha(artifact.svg), 'fec7cbc8c95250f77ad5113bd1f1bf0e13aaf1b1cd3c336cece90c9fddf3643f')
         self.assertEqual(old['snapshot'], sha(seed[SNAPSHOT]))
         store.save(None, prior)
-        profile.save(None, {SVG: artifact.svg})
+        profile.save(None, {SVG: artifact.svg, REPORT: b'Intro\n<!-- garden:begin -->\n<!-- garden:end -->\nEnd'})
         base, state = compatibility(seed)
         source.save(None, seed)
         data = json.loads(Path(os.environ['PATRIMONY_AGGREGATE']).read_bytes())
@@ -73,15 +74,18 @@ class Cycle(unittest.TestCase):
                        standing=old['standing'])
             ph, pf = profile.current()
             previous = store.head()
-            head, flag = h.render_cycle(store, source, ask, None, ph, sha(pf[SVG]), garden_mode=mode)
+            head, flag = h.render_cycle(store, source, ask, None, ph, sha(pf[SVG]), garden_mode=mode,
+                                        profile_report=pf[REPORT])
             self.assertEqual(flag, expected)
             self.assertEqual(previous == head, expected == 'REPLAY')
             saved, accepted = h.restore(store.read(head))
             self.assertEqual(saved.get('patrimony'), garden.admitted(h.input_files(source, ask), mode))
             if publish:
+                report = (update_report(pf[REPORT], json.loads(seed[SNAPSHOT]), saved['patrimony'])
+                          if 'patrimony' in saved else None)
                 status, after = promote_exact(profile.work, profile.address, git, profile.ref, ph,
-                                              sha(pf[SVG]), accepted.svg, sha(accepted.svg))
-                self.assertEqual(after == ph, expected != 'RENDERED')
+                                              sha(pf[SVG]), accepted.svg, sha(accepted.svg), report=report)
+                self.assertEqual(after == ph, accepted.svg == pf[SVG] and report in (None, pf[REPORT]))
             return accepted.svg
 
         cycle('off', 'REPLAY')
@@ -94,10 +98,14 @@ class Cycle(unittest.TestCase):
         data['detail']['source']['loc_unique'] -= 1
         data['evidence_sha256'] = 'b'*64
         observe('2026-12-18T12:01:00Z')
-        second = cycle('active', 'RENDERED')
-        self.assertTrue(first != second)
+        previous = profile.head()
+        second = cycle('active', 'ARTISTIC_NOOP')
+        self.assertTrue(first == second)
+        self.assertEqual(git(Path(profile.address), 'diff-tree', '-r', '--name-only', previous,
+                             profile.head()), b'ABOUT-GARDEN.md\n')
+        self.assertIn(b'97,108', profile.current()[1][REPORT])
         desc = ET.fromstring(second).find('{http://www.w3.org/2000/svg}desc').text
-        self.assertIn('LOC: 97108', desc)
+        self.assertIn('LOC: 97.1K', desc)
         self.assertNotIn('non-live', desc)
         self.assertNotIn('BUILDS:', desc)
         for key in ('RELEASES','COMMITS','MERGES','PROJECTS','ACTIVITIES'):
@@ -110,10 +118,18 @@ class Cycle(unittest.TestCase):
             garden.transition(state[cp.KEY], prior_record, 'active')
         with self.assertRaises(ValueError):
             cycle('off', 'REPLAY')
+        from patrimony.projection import POLICY, PROVIDER
+        data.update(policy_sha256=POLICY, provider_sha256=PROVIDER, evidence_sha256='d'*64)
+        data['metrics']['LOC'] = data['detail']['source']['loc_unique'] = 97099
+        observe('2026-12-18T12:03:00Z')
+        third = cycle('active', 'RENDERED')
+        self.assertIn(b'LOC: 97.0K', third)
+        self.assertIn(b'97,099', profile.current()[1][REPORT])
+        self.assertTrue(third == cycle('active', 'REPLAY'))
         before = profile.head()
         restored = cycle('legacy', 'RENDERED')
         self.assertTrue(restored == artifact.svg)
         self.assertEqual(git(Path(profile.address), 'rev-parse', profile.head()+'^').decode().strip(), before)
         self.assertTrue(profile.current()[1][SVG] == artifact.svg)
         self.assertEqual(compatibility(source.current()[1])[1][cp.KEY], state[cp.KEY])
-        print('GARDEN_CYCLE_PASS loc=97109->97108 legacy_snapshot=unchanged rollback=' + sha(restored))
+        print('GARDEN_CYCLE_PASS loc=97109->97108->97099 legacy_snapshot=unchanged rollback=' + sha(restored))
