@@ -27,12 +27,17 @@ def artistic_input(doc):
 
 
 def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=None, validator=decode,
-            receipt_schema='digest-recovery-synthetic/1'):
+            receipt_schema='digest-recovery-synthetic/1', garden_record=None, panel_transition=False):
     doc = validator(raw, pin)
     require(type(commit) is str and re.fullmatch('[a-f0-9]{40}', commit), 'snapshot commit')
     current = {'snapshot_sha256': pin, 'commit': commit, 'cutoff': doc['cutoff'],
                'source_cutoffs': [[s['source_id'], s['kind'], s['cutoff']] for s in doc['sources']]}
-    artistic = sha(encode(artistic_input(doc)))
+    inputs = artistic_input(doc)
+    if garden_record is not None:
+        from .patrimony_cycle import display
+        inputs['panel'] = display(doc, garden_record)
+        current['census'] = garden_record['observation_sha256']
+    artistic = sha(encode(inputs))
     require((last_good is None) == (last_good_pin is None), 'last-good authority missing')
     if last_good is not None:
         previous = parse(last_good.receipt, last_good_pin)
@@ -44,9 +49,13 @@ def receive(raw, pin, commit, *, last_good=None, last_good_pin=None, renderer=No
         b = {(r, k): instant(t) for r, k, t in current['source_cutoffs']}
         require(a.keys() == b.keys() and all(b[k] >= a[k] for k in a), 'stale or changed scope')
         if pin == observed['snapshot_sha256']:
-            require(current == observed, 'snapshot origin conflict')
-            return 'REPLAY', last_good
-        require(instant(current['cutoff']) > instant(observed['cutoff']), 'stale or conflicting cutoff')
+            if not panel_transition:
+                require(current == observed, 'snapshot origin conflict')
+                return 'REPLAY', last_good
+            require(current['cutoff'] == observed['cutoff'] and a == b
+                    and current.get('census') != observed.get('census'), 'invalid panel transition')
+        else:
+            require(instant(current['cutoff']) > instant(observed['cutoff']), 'stale or conflicting cutoff')
         if artistic == previous['artistic_sha256']:
             receipt = dict(previous, processed=current)
             return 'ARTISTIC_NOOP', Accepted(encode(receipt), last_good.svg)

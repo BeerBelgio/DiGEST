@@ -210,7 +210,7 @@ class _ReviewProfile(Enum):
 
 
 def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None,
-              profile=_ReviewProfile.SYNTHETIC):
+              profile=_ReviewProfile.SYNTHETIC, labels=METRIC_LABELS):
     real_review = profile is _ReviewProfile.REAL_INFORMATIONAL
     production = profile is _ReviewProfile.PRODUCTION
     if profile is not _ReviewProfile.SYNTHETIC and not (real_review or production):
@@ -277,19 +277,19 @@ def _sanitize(root, counts, *, private_ids, snapshot_review=False, world=None,
         ("Spatophillium Snapshot - synthetic review" if world is not None else "Spathiphyllum Snapshot - synthetic review") if snapshot_review else TITLE)
     if production:
         desc = ("Spatophillium Snapshot; real informational snapshot; " +
-                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                "; ".join(f"{label}: {counts[label]}" for label in labels) +
                 ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
     elif real_review:
         desc = ("Spatophillium Snapshot; real informational review; non-live; " +
-                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                "; ".join(f"{label}: {counts[label]}" for label in labels) +
                 ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
     elif snapshot_review:
         desc = (("Spatophillium" if world is not None else "Spathiphyllum") + " Snapshot; synthetic review; " +
-                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                "; ".join(f"{label}: {counts[label]}" for label in labels) +
                 ". F = frozen baseline; N/A = unavailable. Neutral procedural morphology, not observed age.")
     else:
         desc = ("Spathiphyllum Garden; " +
-                "; ".join(f"{label}: {counts[label]}" for label in METRIC_LABELS) +
+                "; ".join(f"{label}: {counts[label]}" for label in labels) +
                 ". Builds includes successful Pages deployments and documented local device builds. "
                 "Revisions and test sessions are documented verified minima.")
     ET.SubElement(clean, TAG("desc"), id="desc").text = desc
@@ -388,19 +388,31 @@ def export_real_review_svg(private_bytes, display, *, private_ids, font_loader=N
                                 profile=_ReviewProfile.REAL_INFORMATIONAL)
 
 
-def _export_snapshot_svg(private_bytes, display, *, private_ids, font_loader, world, profile):
-    if not isinstance(display, dict) or tuple(display) != METRIC_LABELS:
+PATRIMONY_LABELS = ("RELEASES", "COMMITS", "MERGES", "SOURCE FILES", "LOC", "DOCS", "PROJECTS", "ACTIVITIES")
+
+
+def export_patrimony_review_svg(private_bytes, display, *, private_ids, font_loader=None, world):
+    """Only non-live real review; no production profile/authority."""
+    return _export_snapshot_svg(private_bytes, display, private_ids=private_ids,
+                                font_loader=font_loader, world=world,
+                                profile=_ReviewProfile.REAL_INFORMATIONAL, labels=PATRIMONY_LABELS)
+
+
+def _export_snapshot_svg(private_bytes, display, *, private_ids, font_loader, world, profile, labels=METRIC_LABELS):
+    if labels != METRIC_LABELS and (labels != PATRIMONY_LABELS or profile not in (_ReviewProfile.REAL_INFORMATIONAL, _ReviewProfile.PRODUCTION)):
+        raise ValueError("Invalid Patrimony export profile")
+    if not isinstance(display, dict) or tuple(display) != labels:
         raise ValueError("Snapshot panel inventory")
     if any(type(v) is not str or not re.fullmatch(r"(?:N/A|[0-9]{1,16}(?: F)?)", v)
            for v in display.values()):
         raise ValueError("Snapshot panel display")
     root = _parse(private_bytes)
     nodes = root.xpath(".//*[local-name()='text']")
-    expected = [v for k in METRIC_LABELS for v in (k, display[k])] + [REAL_REVIEW_FOOTER if profile is _ReviewProfile.REAL_INFORMATIONAL else CENTRIC_FOOTER if world is not None else SNAPSHOT_FOOTER]
+    expected = [v for k in labels for v in (k, display[k])] + [REAL_REVIEW_FOOTER if profile is _ReviewProfile.REAL_INFORMATIONAL else CENTRIC_FOOTER if world is not None else SNAPSHOT_FOOTER]
     if [n.text for n in nodes] != expected or any(n.tag != TAG("text") or len(n) for n in nodes):
         raise ValueError("Snapshot panel content mismatch")
     _outlined(root, font_loader, text_count=17)
-    return _sanitize(root, display, private_ids=private_ids, snapshot_review=True, world=world, profile=profile)
+    return _sanitize(root, display, private_ids=private_ids, snapshot_review=True, world=world, profile=profile, labels=labels)
 
 
 def _index_path(node):
@@ -443,7 +455,7 @@ def _equivalence(review, production, footer_path):
             "footer_path": footer_path, "allowed": ["title", "description", "outlined_footer"]}
 
 
-def export_production_pair(private_bytes, display, *, private_ids, font_loader=None, world):
+def export_production_pair(private_bytes, display, *, private_ids, font_loader=None, world, labels=METRIC_LABELS):
     """Use one native scene; both outlines pass the same strict exporter."""
     root = _parse(private_bytes)
     nodes = root.xpath(".//*[local-name()='text']")
@@ -455,9 +467,10 @@ def export_production_pair(private_bytes, display, *, private_ids, font_loader=N
     path[0] += 2
     production = _export_snapshot_svg(private_bytes, display, private_ids=private_ids,
                                       font_loader=font_loader, world=world,
-                                      profile=_ReviewProfile.PRODUCTION)
+                                      profile=_ReviewProfile.PRODUCTION, labels=labels)
     root.set("data-source-contract", _ReviewProfile.REAL_INFORMATIONAL.value)
     nodes[-1].text = REAL_REVIEW_FOOTER
-    review = export_real_review_svg(ET.tostring(root, encoding="utf-8"), display,
+    review = _export_snapshot_svg(ET.tostring(root, encoding="utf-8"), display,
+                                    profile=_ReviewProfile.REAL_INFORMATIONAL, labels=labels,
                                     private_ids=private_ids, font_loader=font_loader, world=world)
     return production, _equivalence(review, production, path)
