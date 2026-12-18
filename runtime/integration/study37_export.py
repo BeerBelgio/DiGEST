@@ -399,8 +399,8 @@ def export_patrimony_review_svg(private_bytes, display, *, private_ids, font_loa
 
 
 def _export_snapshot_svg(private_bytes, display, *, private_ids, font_loader, world, profile, labels=METRIC_LABELS):
-    if labels != METRIC_LABELS and (labels != PATRIMONY_LABELS or profile is not _ReviewProfile.REAL_INFORMATIONAL):
-        raise ValueError("Patrimony export is non-live only")
+    if labels != METRIC_LABELS and (labels != PATRIMONY_LABELS or profile not in (_ReviewProfile.REAL_INFORMATIONAL, _ReviewProfile.PRODUCTION)):
+        raise ValueError("Invalid Patrimony export profile")
     if not isinstance(display, dict) or tuple(display) != labels:
         raise ValueError("Snapshot panel inventory")
     if any(type(v) is not str or not re.fullmatch(r"(?:N/A|[0-9]{1,16}(?: F)?)", v)
@@ -455,7 +455,7 @@ def _equivalence(review, production, footer_path):
             "footer_path": footer_path, "allowed": ["title", "description", "outlined_footer"]}
 
 
-def export_production_pair(private_bytes, display, *, private_ids, font_loader=None, world):
+def export_production_pair(private_bytes, display, *, private_ids, font_loader=None, world, labels=METRIC_LABELS):
     """Use one native scene; both outlines pass the same strict exporter."""
     root = _parse(private_bytes)
     nodes = root.xpath(".//*[local-name()='text']")
@@ -467,9 +467,10 @@ def export_production_pair(private_bytes, display, *, private_ids, font_loader=N
     path[0] += 2
     production = _export_snapshot_svg(private_bytes, display, private_ids=private_ids,
                                       font_loader=font_loader, world=world,
-                                      profile=_ReviewProfile.PRODUCTION)
+                                      profile=_ReviewProfile.PRODUCTION, labels=labels)
     root.set("data-source-contract", _ReviewProfile.REAL_INFORMATIONAL.value)
     nodes[-1].text = REAL_REVIEW_FOOTER
-    review = export_real_review_svg(ET.tostring(root, encoding="utf-8"), display,
+    review = _export_snapshot_svg(ET.tostring(root, encoding="utf-8"), display,
+                                    profile=_ReviewProfile.REAL_INFORMATIONAL, labels=labels,
                                     private_ids=private_ids, font_loader=font_loader, world=world)
     return production, _equivalence(review, production, path)

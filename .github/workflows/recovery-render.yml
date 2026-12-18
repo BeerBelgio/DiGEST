@@ -76,6 +76,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
+          RECOVERY_DB_HEAD: ${{ vars.RECOVERY_DB_HEAD }}
+          PATRIMONY_GARDEN_BINDING: ${{ vars.PATRIMONY_GARDEN_BINDING }}
           RECOVERY_RENDER_SENDER_ID: ${{ vars.RECOVERY_RENDER_SENDER_ID }}
           RECOVERY_AUTHORITY_SHA256: ${{ vars.RECOVERY_AUTHORITY_SHA256 }}
           RECOVERY_STANDING_ENABLED: ${{ vars.RECOVERY_STANDING_ENABLED }}
@@ -125,6 +127,8 @@ jobs:
           RECOVERY_READ_TOKEN: ${{ github.token }}
           RECOVERY_RENDER_HEAD: ${{ needs.render.outputs.head }}
           RECOVERY_DG_HEAD: ${{ vars.RECOVERY_DG_HEAD }}
+          RECOVERY_DB_HEAD: ${{ vars.RECOVERY_DB_HEAD }}
+          PATRIMONY_GARDEN_BINDING: ${{ vars.PATRIMONY_GARDEN_BINDING }}
           RECOVERY_RENDER_SENDER_ID: ${{ vars.RECOVERY_RENDER_SENDER_ID }}
           RECOVERY_AUTHORITY_SHA256: ${{ vars.RECOVERY_AUTHORITY_SHA256 }}
           RECOVERY_STANDING_ENABLED: ${{ vars.RECOVERY_STANDING_ENABLED }}

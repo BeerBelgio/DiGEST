@@ -66,8 +66,8 @@ def render_doc(doc, *, centric=True):
 
 
 def _render_doc(doc, *, centric=True, profile, patrimony_display=None):
-    if patrimony_display is not None and (profile is not E._ReviewProfile.REAL_INFORMATIONAL or tuple(patrimony_display) != E.PATRIMONY_LABELS):
-        raise ValueError("Patrimony is non-live review only")
+    if patrimony_display is not None and (profile not in (E._ReviewProfile.REAL_INFORMATIONAL, E._ReviewProfile.PRODUCTION) or tuple(patrimony_display) != E.PATRIMONY_LABELS):
+        raise ValueError("Patrimony profile or panel mismatch")
     if profile in (E._ReviewProfile.REAL_INFORMATIONAL, E._ReviewProfile.PRODUCTION):
         accepted_policies = ("FC08-INFORMATIONAL/1",)
         if profile is E._ReviewProfile.PRODUCTION or patrimony_display is not None:
@@ -169,9 +169,11 @@ def _render_doc(doc, *, centric=True, profile, patrimony_display=None):
     export_args = dict(private_ids=tuple(row["id"] for row,_ in pairs),
                        font_loader=lambda: fonts,
                        world=evidence["world"] if centric else None)
-    if patrimony_display is not None:
+    if patrimony_display is not None and profile is E._ReviewProfile.REAL_INFORMATIONAL:
         svg = E.export_patrimony_review_svg(ET.tostring(root, encoding="utf-8"), display, **export_args)
     elif profile is E._ReviewProfile.PRODUCTION:
+        if patrimony_display is not None:
+            export_args["labels"] = E.PATRIMONY_LABELS
         svg, proof = E.export_production_pair(ET.tostring(root, encoding="utf-8"), display,
                                               **export_args)
         evidence["profile_equivalence"] = proof

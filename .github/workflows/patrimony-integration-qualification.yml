@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           repository: BeerBelgio/DataBrag
-          ref: bd52c8c1c933a9cc300445dec5305e9e2aecc5c9
+          ref: 0438940614791ca45b7ca3f7fd15be1f9a8a0ddf
           path: .patrimony-provider
           persist-credentials: false
       - name: Prepare Ubuntu renderer
@@ -32,12 +32,16 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          test "$(git -C .patrimony-provider rev-parse HEAD)" = bd52c8c1c933a9cc300445dec5305e9e2aecc5c9
+          test "$(git -C .patrimony-provider rev-parse HEAD)" = 0438940614791ca45b7ca3f7fd15be1f9a8a0ddf
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=0075c8253e557e985444188056eb96b403b67b0f' > "$RUNNER_TEMP/legacy.json"
           echo "f04ec110540309dff93d9f374d72bba109f31cac9fc7118ec66848939a94b45f  $RUNNER_TEMP/legacy.json" | sha256sum -c -
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/checkpoint.json?ref=2c7daaff3496d46446d65b8d7ca102ee0ea18ba9' > "$RUNNER_TEMP/r2-checkpoint.json"
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=9f47a9f9501ab21c8c95ffa9a47f66f31158ca64' > "$RUNNER_TEMP/owner-release-seed"
           echo "c03474f2111219fc9a6cf46559047a09f50aaaf38af7ad8b8638cfa70c5ef079  $RUNNER_TEMP/owner-release-seed" | sha256sum -c -
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/contents/processed.json?ref=0c12e7d5a4672607a81df1c0f86baef041929f68' > "$RUNNER_TEMP/prior.json"
+          test "$(git hash-object "$RUNNER_TEMP/prior.json")" = 328c28fce2232d23386ca4c57a42871bcc96b60b
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/git/blobs/eebd11e8d368f816a83bfc2e55853815b7d77866' > "$RUNNER_TEMP/prior.svg"
+          echo "fec7cbc8c95250f77ad5113bd1f1bf0e13aaf1b1cd3c336cece90c9fddf3643f  $RUNNER_TEMP/prior.svg" | sha256sum -c -
       - name: Exercise pinned Intake and read back its stored R3 fixture
         working-directory: .patrimony-provider
         env:
@@ -66,7 +70,10 @@ jobs:
           set -euo pipefail
           export PYTHONPATH="$PWD/.patrimony-provider:$PWD/.patrimony-provider/patrimony:$PWD/runtime:$PWD"
           export PATRIMONY_LEGACY="$RUNNER_TEMP/legacy.json"
+          export GIT_ALLOW_PROTOCOL=file
+          export PATRIMONY_CHECKPOINT="$RUNNER_TEMP/r2-checkpoint.json"
           export PATRIMONY_REVIEW_FILE="$RUNNER_TEMP/review.json"
           export PATRIMONY_AGGREGATE="$PWD/.patrimony-provider/patrimony/r3-aggregate.json"
           "$RUNNER_TEMP/review-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_patrimony_review
           "$RUNNER_TEMP/review-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_recovery_consumer
+          "$RUNNER_TEMP/review-venv/bin/python" -B -m unittest -v development.spathiphyllum.test_garden_cycle

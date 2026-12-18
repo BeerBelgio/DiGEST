@@ -15,6 +15,7 @@ from recovery_standing import configured, now
 from snapshot_provider import encode, fields, hex64, sha
 from .recovery_consumer import Accepted, artistic_input, receive
 from .recovery_publisher import SVG, promote_exact
+from . import patrimony_cycle as garden
 
 PROFILE_SEED = 'a5fdf5efb481cafb630a893384ae0e2f883727a7'
 PROFILE_SEED_SHA = 'dadfd84b1931dd55ac22aa423299ce627bbfbb36837ed27d4f2af3b0b8cb7309'
@@ -46,6 +47,13 @@ def trusted_context(e, event, mode):
 def restore(files):
     state = unseal(files[RECEIPT])
     base = 'authority source snapshot receipt receipt_pin svg_pin profile'
+    if 'patrimony' in state:
+        base += ' patrimony'
+        record = garden.checkpoint.validate(state['patrimony'])
+        require(state['receipt']['processed'].get('census') == record['observation_sha256'],
+                'stored census binding')
+    else:
+        require('census' not in state['receipt']['processed'], 'missing stored census')
     fields(state, base + ' standing' if 'standing' in state else base)
     if state.get('standing'):
         hex64(state['standing'])
@@ -76,31 +84,41 @@ def bootstrap(seed, svg):
     return Accepted(receipt, svg)
 
 
-def input_snapshot(source, request):
+def input_files(source, request):
     tip, files = source.current()
     require(tip == request['commit'] and files is not None, 'superseded DataBrag storage')
     state = read_state(files)
     require((state['authority'], state['snapshot'], state.get('standing', '')) ==
             (request['authority'], request['pin'], request.get('standing', '')), 'DataBrag handoff drift')
-    return files[SNAPSHOT]
+    return files
 
 
-def render_production(doc):
+def input_snapshot(source, request):
+    return input_files(source, request)[SNAPSHOT]
+
+
+def render_production(doc, *, record=None):
     from . import snapshot_garden as renderer
     require(1 <= len(doc['projects']) <= 12, 'production n12 limit')
-    return renderer._render_doc(doc, centric=True, profile=renderer.E._ReviewProfile.PRODUCTION)
+    panel = None if record is None else garden.display(doc, record)
+    return renderer._render_doc(doc, centric=True, profile=renderer.E._ReviewProfile.PRODUCTION,
+                                patrimony_display=panel)
 
 
 def render_cycle(store, source, request, first_candidate, profile_head, profile_pin, renderer=render_production,
-                 before_save=None):
-    raw = input_snapshot(source, request)
+                 before_save=None, garden_mode='off'):
+    source_files = input_files(source, request)
+    raw = source_files[SNAPSHOT]
+    census = garden.admitted(source_files, garden_mode)
+    changed = census is not None
     head, files = store.current()
     standing = request.get('standing', '')
     if files:
         prior, last = restore(files)
         require(standing or not prior.get('standing'), 'standing authority revoked; last-good held')
         require(profile_pin in (prior['profile']['before'], prior['svg_pin']), 'profile artwork drift')
-        if prior['snapshot'] == request['pin']:
+        changed = garden.transition(prior.get('patrimony'), census, garden_mode)
+        if prior['snapshot'] == request['pin'] and not changed:
             # Neither a newer storage commit nor reapproval of the same
             # independently verified bytes requires recomputing the artwork.
             require(sha(raw) == prior['snapshot'], 'snapshot drift')
@@ -114,13 +132,19 @@ def render_cycle(store, source, request, first_candidate, profile_head, profile_
     else:
         require(profile_head == PROFILE_SEED and profile_pin == PROFILE_SEED_SHA, 'profile seed drift')
         last = first_candidate()
+    if census is not None:
+        require(renderer is render_production, 'unexpected census renderer')
+        renderer = lambda doc: render_production(doc, record=census)
     flag, candidate = receive(raw, request['pin'], request['commit'], last_good=last,
                               last_good_pin=last.pin, renderer=renderer, validator=validate_snapshot,
-                              receipt_schema=RECEIPT_SCHEMA)
+                              receipt_schema=RECEIPT_SCHEMA, garden_record=census,
+                              panel_transition=changed)
     binding = dict(expected=profile_head, before=profile_pin)
     record = dict(authority=request['authority'], standing=standing, source=request['commit'], snapshot=request['pin'],
                   receipt=json.loads(candidate.receipt), receipt_pin=candidate.pin,
                   svg_pin=sha(candidate.svg), profile=binding)
+    if census is not None:
+        record['patrimony'] = census
     result = {RECEIPT: sealed(record), OUTPUT: candidate.svg}
     restore(result)
     require(source.head() == request['commit'], 'source advanced before render readback')
@@ -171,9 +195,11 @@ def main(mode):
         return rollback(e, event)
     allowed_modes = ('shadow', 'live') if mode == 'render' else ('live',)
     request = trusted_context(e, event, allowed_modes)
+    garden_mode = garden.binding(e)
 
     def before_save():
-        require(trusted_context(e, event, allowed_modes) == request, 'standing authority changed')
+        require(trusted_context(e, event, allowed_modes) == request and garden.binding(e) == garden_mode,
+                'standing authority or Garden binding changed')
 
     require(mode in ('render', 'publish'), 'invalid mode')
     # Use the runner token for public metadata; keep Git writer credentials
@@ -194,20 +220,23 @@ def main(mode):
                         _, artwork = profile_version(pw, pu, pg, seed=True)
                         return bootstrap(seed, artwork)
 
-                    head, state = render_cycle(store, source, request, first, profile_head, sha(profile_bytes), before_save=before_save)
+                    head, state = render_cycle(store, source, request, first, profile_head, sha(profile_bytes), before_save=before_save, garden_mode=garden_mode)
                     with open(e['GITHUB_OUTPUT'], 'a', encoding='utf-8') as stream:
                         print('render_head=' + head, file=stream)
                     print(state)
                 else:
                     # Restore/promotion is permitted only from the exact profile
                     # parent recorded by the independently authorized render.
-                    raw = input_snapshot(source, request)
+                    source_files = input_files(source, request)
+                    raw = source_files[SNAPSHOT]
+                    census = garden.admitted(source_files, garden_mode)
                     public = GitFiles(dw, du, dg, 'refs/heads/snapshot-output', (SNAPSHOT,))
                     public_head, published = public.current()
                     require(published is not None and published[SNAPSHOT] == raw, 'public snapshot not verified')
                     head, files = store.current()
                     require(head == e.get('RECOVERY_RENDER_HEAD') and files is not None, 'render state changed')
                     state, candidate = restore(files)
+                    require(state.get('patrimony') == census, 'publication census mismatch')
                     require((state['authority'], state['snapshot'], state.get('standing', '')) ==
                             (request['authority'], request['pin'], request.get('standing', '')),
                             'publication request mismatch')
