@@ -105,7 +105,7 @@ class Cycle(unittest.TestCase):
                              profile.head()), b'ABOUT-GARDEN.md\n')
         self.assertIn(b'97,108', profile.current()[1][REPORT])
         desc = ET.fromstring(second).find('{http://www.w3.org/2000/svg}desc').text
-        self.assertIn('LOC: 97.1K', desc)
+        self.assertIn('LINES OF CODE: 97.1K', desc)
         self.assertNotIn('non-live', desc)
         self.assertNotIn('BUILDS:', desc)
         for key in ('RELEASES','COMMITS','MERGES','PROJECTS','ACTIVITIES'):
@@ -123,7 +123,7 @@ class Cycle(unittest.TestCase):
         data['metrics']['LOC'] = data['detail']['source']['loc_unique'] = 97099
         observe('2026-12-18T12:03:00Z')
         third = cycle('active', 'RENDERED')
-        self.assertIn(b'LOC: 97.0K', third)
+        self.assertIn(b'LINES OF CODE: 97.0K', third)
         self.assertIn(b'97,099', profile.current()[1][REPORT])
         self.assertTrue(third == cycle('active', 'REPLAY'))
         before = profile.head()

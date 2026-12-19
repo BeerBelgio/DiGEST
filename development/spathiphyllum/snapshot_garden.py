@@ -166,7 +166,7 @@ def _render_doc(doc, *, centric=True, profile, patrimony_display=None):
         for i, k in enumerate(E.PATRIMONY_LABELS):
             row, column = divmod(i, 2)
             baseline = 72 + 100 * row
-            for node, value, y, size in ((texts[1+i*2], k, baseline, 18),
+            for node, value, y, size in ((texts[1+i*2], E.panel_label(k), baseline, 18),
                                          (texts[2+i*2], display[k], baseline + 38, 39)):
                 node.set("x", str((39, 195)[column]))
                 node.set("y", str(y))
