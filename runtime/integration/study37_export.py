@@ -391,6 +391,11 @@ def export_real_review_svg(private_bytes, display, *, private_ids, font_loader=N
 PATRIMONY_LABELS = ("RELEASES", "COMMITS", "MERGES", "SOURCE FILES", "LOC", "DOCS", "PROJECTS", "ACTIVITIES")
 
 
+def panel_label(key):
+    """Expand the public caption without renaming the metric in data or receipts."""
+    return "LINES OF CODE" if key == "LOC" else key
+
+
 def export_patrimony_review_svg(private_bytes, display, *, private_ids, font_loader=None, world):
     """Only non-live real review; no production profile/authority."""
     return _export_snapshot_svg(private_bytes, display, private_ids=private_ids,
@@ -411,11 +416,13 @@ def _export_snapshot_svg(private_bytes, display, *, private_ids, font_loader, wo
             raise ValueError("Snapshot panel display")
     root = _parse(private_bytes)
     nodes = root.xpath(".//*[local-name()='text']")
-    expected = [v for k in labels for v in (k, display[k])] + [REAL_REVIEW_FOOTER if profile is _ReviewProfile.REAL_INFORMATIONAL else CENTRIC_FOOTER if world is not None else SNAPSHOT_FOOTER]
+    public = {panel_label(k): display[k] for k in labels}
+    expected = [v for pair in public.items() for v in pair] + [REAL_REVIEW_FOOTER if profile is _ReviewProfile.REAL_INFORMATIONAL else CENTRIC_FOOTER if world is not None else SNAPSHOT_FOOTER]
     if [n.text for n in nodes] != expected or any(n.tag != TAG("text") or len(n) for n in nodes):
         raise ValueError("Snapshot panel content mismatch")
     _outlined(root, font_loader, text_count=17)
-    return _sanitize(root, display, private_ids=private_ids, snapshot_review=True, world=world, profile=profile, labels=labels)
+    return _sanitize(root, public, private_ids=private_ids, snapshot_review=True,
+                     world=world, profile=profile, labels=tuple(public))
 
 
 def _index_path(node):

@@ -58,18 +58,28 @@ class Editorial(unittest.TestCase):
             self.assertEqual(profile.current()[1], edited)
 
     def test_upgrade_at_unchanged_census(self):
+        self.check_upgrade('live', None, b'98,556 | 108,847', b'LINES OF CODE: 98.5K')
+
+    def test_readability_at_unchanged_census(self):
+        from .patrimony_cycle import needs_layout_upgrade
+        for bad in (None, '', 'loc-k/3'):
+            with self.assertRaisesRegex(ValueError, 'unknown panel format'):
+                needs_layout_upgrade({'panel_format': bad})
+        self.check_upgrade('compact', 'loc-k/1', b'98,805 | 109,096', b'LINES OF CODE: 98.8K')
+
+    def check_upgrade(self, prefix, previous_format, totals, compact):
         from . import recovery_hosted as h
         from mc01_recovery import STATE, SNAPSHOT
         root = Path(os.environ['RUNNER_TEMP'])
-        prior = {h.RECEIPT: (root/'live.json').read_bytes(), h.OUTPUT: (root/'live.svg').read_bytes()}
+        prior = {h.RECEIPT: (root/f'{prefix}.json').read_bytes(), h.OUTPUT: (root/f'{prefix}.svg').read_bytes()}
         old, artifact = h.restore(prior)
-        raw = (root/'live-snapshot.json').read_bytes()
-        files = {STATE: (root/'live-state.json').read_bytes(), SNAPSHOT: raw}
-        report = (root/'profile.md').read_bytes()
+        raw = (root/f'{prefix}-snapshot.json').read_bytes()
+        files = {STATE: (root/f'{prefix}-state.json').read_bytes(), SNAPSHOT: raw}
+        report = (root/('profile.md' if prefix == 'live' else 'compact.md')).read_bytes()
         doc = h.validate_snapshot(raw, old['snapshot'])
         self.assertEqual(update_report(report, doc, old['patrimony']), report)
-        self.assertIn(b'98,556 | 108,847', report)
-        self.assertNotIn('panel_format', old['receipt']['processed'])
+        self.assertIn(totals, report)
+        self.assertEqual(old['receipt']['processed'].get('panel_format'), previous_format)
         ask = dict(commit=old['source'], authority=old['authority'], pin=old['snapshot'],
                    standing=old['standing'])
 
@@ -100,7 +110,44 @@ class Editorial(unittest.TestCase):
         self.assertEqual(run(artifact.svg, report), ('b'*40, 'RENDERED'))
         state, updated = h.restore(store.data)
         self.assertEqual(state['patrimony'], old['patrimony'])
-        self.assertIn(b'LOC: 98.5K', updated.svg)
+        self.assertIn(compact, updated.svg)
+        for key in ('processed', 'represented'):
+            self.assertEqual(state['receipt'][key]['panel_format'], 'loc-k/2')
+        if previous_format == 'loc-k/1':
+            # Independent reconstruction from the approved, outlined source.
+            # Check every outline, the expanded caption, the description and the claim offset.
+            from xml.etree import ElementTree as ET
+            import re
+            expected = ET.fromstring(artifact.svg)
+            groups = [g for g in expected.iter('{http://www.w3.org/2000/svg}g')
+                      if len(g) == 17 and g.get('fill') == '#1C1713']
+            self.assertEqual(len(groups), 1)
+            claims = [g for g in expected.iter('{http://www.w3.org/2000/svg}g')
+                      if g.get('transform', '').endswith('translate(-19 419) scale(.49)')]
+            self.assertEqual(len(claims), 1)
+            claims[0].set('transform', 'translate(0 10) ' + claims[0].get('transform'))
+            for i, group in enumerate(list(groups[0])[:16]):
+                start = (39, 166)[i // 2 % 2]
+                target = (39, 221)[i // 2 % 2]
+                baseline = (72, 110)[i % 2] + 100 * (i // 4)
+                size = (0.018, 0.039)[i % 2]
+                for path in group:
+                    x, _, scale, _ = map(float, re.findall(r'-?[0-9.]+', path.get('transform')))
+                    advance = round((x - start) / scale)
+                    path.set('transform', f'translate({target + advance*size:.3f} {baseline:.3f}) '
+                                          f'scale({size:.7f} {-size:.7f})')
+            # Rebuild the one renamed label at full size from the pinned font.
+            from .snapshot_garden import E
+            vector = E._legacy_vectorizer()
+            node = ET.Element(E.TAG('text'), {'x': '39', 'y': '272', 'font-size': '18'})
+            label = vector.outlines(vector.load_fonts()[700], 'LINES OF CODE', node)
+            label.attrib.pop('aria-label')
+            label.attrib.pop('data-font')
+            groups[0][8] = label
+            desc = expected.find(E.TAG('desc'))
+            desc.text = desc.text.replace('; LOC: ', '; LINES OF CODE: ')
+            self.assertTrue(ET.tostring(expected) == ET.tostring(ET.fromstring(updated.svg)))
+            print('READABILITY_PASS same_census=1 claim_dy=10 unchanged_outside_panel_and_claim=1 svg=' + sha(updated.svg))
         self.assertTrue(artifact.svg != updated.svg)
         self.assertEqual(run(updated.svg, report), ('b'*40, 'REPLAY'))
         print('EDITORIAL_REFRESH_PASS svg=' + sha(updated.svg))

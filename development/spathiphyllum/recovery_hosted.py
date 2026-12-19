@@ -52,8 +52,7 @@ def restore(files):
         base += ' patrimony'
         record = garden.checkpoint.validate(state['patrimony'])
         processed = state['receipt']['processed']
-        require(processed.get('panel_format', garden.PANEL_FORMAT) == garden.PANEL_FORMAT,
-                'unknown panel format')
+        garden.needs_layout_upgrade(processed)  # Reject unknown formats on restore.
         require(processed.get('census') == record['observation_sha256'],
                 'stored census binding')
     else:
@@ -125,8 +124,8 @@ def render_cycle(store, source, request, first_candidate, profile_head, profile_
         require(standing or not prior.get('standing'), 'standing authority revoked; last-good held')
         require(profile_pin in (prior['profile']['before'], prior['svg_pin']), 'profile artwork drift')
         changed = garden.transition(prior.get('patrimony'), census, garden_mode)
-        # Migrate the previous exact-digit panel once, even on an identical census.
-        if census is not None and 'panel_format' not in prior['receipt']['processed']:
+        # Re-render older panels once, even on an identical census.
+        if census is not None and garden.needs_layout_upgrade(prior['receipt']['processed']):
             changed = True
         if prior['snapshot'] == request['pin'] and not changed:
             # Neither a newer storage commit nor reapproval of the same

@@ -32,7 +32,8 @@ class PatrimonyReview(unittest.TestCase):
                 if loc >= 1000:
                     expected = f'{loc//1000}.{(loc%1000)//100}K'
             self.assertEqual(value, expected)
-            self.assertIn(k + ': ' + expected, desc)
+            label = 'LINES OF CODE' if k == 'LOC' else k
+            self.assertIn(label + ': ' + expected, desc)
         self.assertTrue(svg == review(raw, pin)[0])
         if doc['observation'] == fixture:
             self.assertTrue(first == svg)
@@ -48,7 +49,9 @@ class PatrimonyReview(unittest.TestCase):
         self.assertEqual(list(display),['RELEASES','COMMITS','MERGES','SOURCE FILES','LOC','DOCS','PROJECTS','ACTIVITIES'])
         self.assertEqual([display[k] for k in GAUGES],['623','97.1K','361'])
         desc=ET.fromstring(svg).find('{http://www.w3.org/2000/svg}desc').text
-        for k,v in display.items(): self.assertIn(k+': '+v,desc)
+        for k, v in display.items():
+            label = 'LINES OF CODE' if k == 'LOC' else k
+            self.assertIn(label + ': ' + v, desc)
         self.assertIn('non-live',desc)
         self.assertEqual(len(mapping),10)
         self.assertEqual(svg,review(p,sha(p))[0])

@@ -1,12 +1,12 @@
 name: Patrimony Garden isolated qualification
 on:
   push:
-    branches: [echo/garden-editorial-alignment]
+    branches: [echo/garden-readability]
 permissions:
   contents: read
 jobs:
   qualify:
-    if: github.repository_id == '1472046653' && github.ref == 'refs/heads/echo/garden-editorial-alignment' && github.run_attempt == 1
+    if: github.repository_id == '1472046653' && github.ref == 'refs/heads/echo/garden-readability' && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -50,6 +50,15 @@ jobs:
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=21e4b4d003658150279dd99998965a703c271681' > "$RUNNER_TEMP/live-snapshot.json"
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/beerbelgio/contents/ABOUT-GARDEN.md?ref=3b932513e0cce86ebbadd07c76a747868542d436' > "$RUNNER_TEMP/profile.md"
           echo "574be7be05ebfe840c3c79c061f69e687c7eebd568df6bee5750a043bfbce634  $RUNNER_TEMP/profile.md" | sha256sum -c -
+          # Pin the compact panel and its public inputs before the layout transition.
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/contents/processed.json?ref=0578cbaedf436576f84b7e8bf728e0f3cc547f81' > "$RUNNER_TEMP/compact.json"
+          test "$(git hash-object "$RUNNER_TEMP/compact.json")" = a4f22db4f28dbdb2ddc9757f1486b1dc405beb9e
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/git/blobs/6b94b9bad989105b42254c049a0c1b2cba188f8a' > "$RUNNER_TEMP/compact.svg"
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/checkpoint.json?ref=8538437101882ae66cd5785c15b00a922485f722' > "$RUNNER_TEMP/compact-state.json"
+          test "$(git hash-object "$RUNNER_TEMP/compact-state.json")" = c1f6646e4ed450c508c4195c0863b965516dfcf0
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=8538437101882ae66cd5785c15b00a922485f722' > "$RUNNER_TEMP/compact-snapshot.json"
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/BeerBelgio/contents/ABOUT-GARDEN.md?ref=77a04db1c8a584b86b7d52ad6d950537c8f7e2b7' > "$RUNNER_TEMP/compact.md"
+          test "$(git hash-object "$RUNNER_TEMP/compact.md")" = 0cdea8d09456cc8fcfaa4f84e17995ae228b14e8
       - name: Exercise pinned Intake and read back its stored R3 fixture
         working-directory: .patrimony-provider
         env:
