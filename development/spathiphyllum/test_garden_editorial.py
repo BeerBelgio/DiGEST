@@ -115,13 +115,17 @@ class Editorial(unittest.TestCase):
             self.assertEqual(state['receipt'][key]['panel_format'], 'loc-k/2')
         if previous_format == 'loc-k/1':
             # Independent reconstruction from the approved, outlined source.
-            # Only the transforms of the 16 label/value groups may change.
+            # Only the 16 label/value transforms and the claim offset may change.
             from xml.etree import ElementTree as ET
             import re
             expected = ET.fromstring(artifact.svg)
             groups = [g for g in expected.iter('{http://www.w3.org/2000/svg}g')
                       if len(g) == 17 and g.get('fill') == '#1C1713']
             self.assertEqual(len(groups), 1)
+            claims = [g for g in expected.iter('{http://www.w3.org/2000/svg}g')
+                      if g.get('transform', '').endswith('translate(-19 419) scale(.49)')]
+            self.assertEqual(len(claims), 1)
+            claims[0].set('transform', 'translate(0 10) ' + claims[0].get('transform'))
             for i, group in enumerate(list(groups[0])[:16]):
                 start = (39, 166)[i // 2 % 2]
                 target = (39, 195)[i // 2 % 2]
@@ -133,7 +137,7 @@ class Editorial(unittest.TestCase):
                     path.set('transform', f'translate({target + advance*size:.3f} {baseline:.3f}) '
                                           f'scale({size:.7f} {-size:.7f})')
             self.assertTrue(ET.tostring(expected) == ET.tostring(ET.fromstring(updated.svg)))
-            print('READABILITY_PASS same_census=1 unchanged_outside_panel=1 svg=' + sha(updated.svg))
+            print('READABILITY_PASS same_census=1 claim_dy=10 unchanged_outside_panel_and_claim=1 svg=' + sha(updated.svg))
         self.assertTrue(artifact.svg != updated.svg)
         self.assertEqual(run(updated.svg, report), ('b'*40, 'REPLAY'))
         print('EDITORIAL_REFRESH_PASS svg=' + sha(updated.svg))

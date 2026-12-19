@@ -155,6 +155,12 @@ def _render_doc(doc, *, centric=True, profile, patrimony_display=None):
         node.set("letter-spacing", "0")
     if patrimony_display is not None:
         display = patrimony_display
+        # Give the claim its own gap without shifting the last row into the waterline.
+        claims = root.xpath('.//*[local-name()="g" and starts-with(@aria-label, "FUN IS A SERIOUS THING")]')
+        if len(claims) != 1 or not claims[0].get("transform"):
+            raise ValueError("Unexpected Garden claim")
+        claim = claims[0]
+        claim.set("transform", "translate(0 10) " + claim.get("transform"))
         # Reclaim the former title band. Keep row four below the waterline
         # (y=352) and above the wordmark. The protected plant field starts at x=370.
         for i, k in enumerate(E.PATRIMONY_LABELS):
