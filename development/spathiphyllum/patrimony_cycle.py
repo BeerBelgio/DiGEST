@@ -50,7 +50,15 @@ def display(doc, record):
     return values
 
 
-PANEL_FORMAT = 'loc-k/1'
+PREVIOUS_PANEL_FORMAT = 'loc-k/1'
+PANEL_FORMAT = 'loc-k/2'
+
+
+def needs_layout_upgrade(pointer):
+    # Both the original unversioned layout and the compact LOC panel are readable.
+    version = pointer.get('panel_format', PREVIOUS_PANEL_FORMAT)
+    require(version in (PREVIOUS_PANEL_FORMAT, PANEL_FORMAT), 'unknown panel format')
+    return version != PANEL_FORMAT
 
 
 def compact_loc(value):

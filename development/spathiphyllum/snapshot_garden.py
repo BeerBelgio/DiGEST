@@ -155,12 +155,20 @@ def _render_doc(doc, *, centric=True, profile, patrimony_display=None):
         node.set("letter-spacing", "0")
     if patrimony_display is not None:
         display = patrimony_display
-        for i,k in enumerate(E.PATRIMONY_LABELS):
-            for node, value in ((texts[1+i*2], k), (texts[2+i*2], display[k])):
+        # Reclaim the former title band. Keep row four below the waterline
+        # (y=352) and above the wordmark. The protected plant field starts at x=370.
+        for i, k in enumerate(E.PATRIMONY_LABELS):
+            row, column = divmod(i, 2)
+            baseline = 72 + 100 * row
+            for node, value, y, size in ((texts[1+i*2], k, baseline, 18),
+                                         (texts[2+i*2], display[k], baseline + 38, 39)):
+                node.set("x", str((39, 195)[column]))
+                node.set("y", str(y))
                 node.text = value
                 font = fonts[min(fonts, key=lambda w: abs(w-float(node.get("font-weight","400"))))]
                 units = sum(font["hmtx"].metrics[font.getBestCmap()[ord(c)]][0] for c in value)
-                node.set("font-size", str(min(float(node.get("font-size")),112*font["head"].unitsPerEm/units)))
+                # Fit long values independently of the legacy panel's glyph sizes.
+                node.set("font-size", str(min(size, 136 * font["head"].unitsPerEm / units)))
                 node.set("letter-spacing","0")
     root.set("data-lifecycle-contract", POLICY)
     root.set("data-source-contract", profile.value)
