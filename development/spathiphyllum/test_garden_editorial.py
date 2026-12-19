@@ -128,7 +128,7 @@ class Editorial(unittest.TestCase):
             claims[0].set('transform', 'translate(0 10) ' + claims[0].get('transform'))
             for i, group in enumerate(list(groups[0])[:16]):
                 start = (39, 166)[i // 2 % 2]
-                target = (39, 195)[i // 2 % 2]
+                target = (39, 221)[i // 2 % 2]
                 baseline = (72, 110)[i % 2] + 100 * (i // 4)
                 size = (0.018, 0.039)[i % 2]
                 for path in group:
