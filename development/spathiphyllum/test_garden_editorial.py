@@ -62,10 +62,16 @@ class Editorial(unittest.TestCase):
 
     def test_readability_at_unchanged_census(self):
         from .patrimony_cycle import needs_layout_upgrade
-        for bad in (None, '', 'loc-k/3'):
+        for bad in (None, '', 'loc-k/4'):
             with self.assertRaisesRegex(ValueError, 'unknown panel format'):
                 needs_layout_upgrade({'panel_format': bad})
+        for old in ({}, {'panel_format': 'loc-k/1'}, {'panel_format': 'loc-k/2'}):
+            self.assertTrue(needs_layout_upgrade(old))
+        self.assertFalse(needs_layout_upgrade({'panel_format': 'loc-k/3'}))
         self.check_upgrade('compact', 'loc-k/1', b'98,805 | 109,096', b'LINES OF CODE: 98.8K')
+
+    def test_footer_removal_at_unchanged_census(self):
+        self.check_upgrade('readable', 'loc-k/2', b'98,868 | 109,159', b'LINES OF CODE: 98.8K')
 
     def check_upgrade(self, prefix, previous_format, totals, compact):
         from . import recovery_hosted as h
@@ -75,10 +81,18 @@ class Editorial(unittest.TestCase):
         old, artifact = h.restore(prior)
         raw = (root/f'{prefix}-snapshot.json').read_bytes()
         files = {STATE: (root/f'{prefix}-state.json').read_bytes(), SNAPSHOT: raw}
-        report = (root/('profile.md' if prefix == 'live' else 'compact.md')).read_bytes()
+        report = (root/({'live': 'profile.md', 'compact': 'compact.md', 'readable': 'readable.md'}[prefix])).read_bytes()
         doc = h.validate_snapshot(raw, old['snapshot'])
-        self.assertEqual(update_report(report, doc, old['patrimony']), report)
-        self.assertIn(totals, report)
+        updated_report = update_report(report, doc, old['patrimony'])
+        self.assertEqual(split_report(report)[::2], split_report(updated_report)[::2])
+        self.assertEqual(update_report(updated_report, doc, old['patrimony']), updated_report)
+        if previous_format == 'loc-k/2':
+            self.assertEqual(updated_report, report)
+        else:
+            self.assertNotEqual(updated_report, report)
+        self.assertEqual([row.split(b'|')[1].strip() for row in split_report(updated_report)[1].splitlines()[3:]],
+                         [b'Source files', b'Lines of code', b'Docs'])
+        self.assertIn(totals, updated_report)
         self.assertEqual(old['receipt']['processed'].get('panel_format'), previous_format)
         ask = dict(commit=old['source'], authority=old['authority'], pin=old['snapshot'],
                    standing=old['standing'])
@@ -112,7 +126,7 @@ class Editorial(unittest.TestCase):
         self.assertEqual(state['patrimony'], old['patrimony'])
         self.assertIn(compact, updated.svg)
         for key in ('processed', 'represented'):
-            self.assertEqual(state['receipt'][key]['panel_format'], 'loc-k/2')
+            self.assertEqual(state['receipt'][key]['panel_format'], 'loc-k/3')
         if previous_format == 'loc-k/1':
             # Independent reconstruction from the approved, outlined source.
             # Check every outline, the expanded caption, the description and the claim offset.
@@ -146,8 +160,22 @@ class Editorial(unittest.TestCase):
             groups[0][8] = label
             desc = expected.find(E.TAG('desc'))
             desc.text = desc.text.replace('; LOC: ', '; LINES OF CODE: ')
+            groups[0].remove(groups[0][-1])
             self.assertTrue(ET.tostring(expected) == ET.tostring(ET.fromstring(updated.svg)))
             print('READABILITY_PASS same_census=1 claim_dy=10 unchanged_outside_panel_and_claim=1 svg=' + sha(updated.svg))
+        if previous_format == 'loc-k/2':
+            # Independent exact-tree oracle on the last accepted public image.
+            # Only the historical footer (the last of 17 outlined panel groups)
+            # may disappear; all 16 metric groups, claim, botanical geometry,
+            # attributes and accessible metadata must compare byte-for-byte.
+            from xml.etree import ElementTree as ET
+            expected = ET.fromstring(artifact.svg)
+            groups = [g for g in expected.iter('{http://www.w3.org/2000/svg}g')
+                      if len(g) == 17 and g.get('fill') == '#1C1713']
+            self.assertEqual(len(groups), 1)
+            groups[0].remove(groups[0][-1])
+            self.assertEqual(ET.tostring(expected), ET.tostring(ET.fromstring(updated.svg)))
+            print('FOOTER_REMOVED_EXACT_TREE_PASS svg=' + sha(updated.svg))
         self.assertTrue(artifact.svg != updated.svg)
-        self.assertEqual(run(updated.svg, report), ('b'*40, 'REPLAY'))
+        self.assertEqual(run(updated.svg, updated_report), ('b'*40, 'REPLAY'))
         print('EDITORIAL_REFRESH_PASS svg=' + sha(updated.svg))
