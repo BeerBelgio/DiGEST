@@ -1,0 +1,30 @@
+name: Source release documentary qualification
+on:
+  push:
+    branches: ['echo/release-0170-docs']
+permissions:
+  contents: read
+jobs:
+  documentary:
+    if: github.repository_id == '1472046653' && github.event_name == 'push' && github.ref == 'refs/heads/echo/release-0170-docs' && github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Exact documentary scope and manifests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD^)" = 4d77bfed019ddb415f860faa99eed0abdf4026b8
+          printf '%s\n' VERSION.json README.md CHANGELOG.md docs/RELEASE-0.17.0.md .github/workflows/release-documentary-qualification.yml SHA256SUMS.txt | LC_ALL=C sort > "$RUNNER_TEMP/expected"
+          git diff --name-only HEAD^ HEAD | LC_ALL=C sort > "$RUNNER_TEMP/actual"
+          diff -u "$RUNNER_TEMP/expected" "$RUNNER_TEMP/actual"
+          sha256sum --strict -c SHA256SUMS.txt
+          (cd application && sha256sum --strict -c SHA256SUMS.txt)
+          (cd application/core && sha256sum --strict -c SHA256SUMS.txt)
+          python3 -c 'import json; v=json.load(open("VERSION.json")); assert v["version"]=="0.17.0" and v["application_version"]=="0.14.0" and v["frozen_core_version"]=="0.13.0" and v["release_authorized"] is False'
+          python3 -B tests/test_mc01_owner_relay.py -v
