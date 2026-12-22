@@ -483,4 +483,22 @@ def export_production_pair(private_bytes, display, *, private_ids, font_loader=N
     review = _export_snapshot_svg(ET.tostring(root, encoding="utf-8"), display,
                                     profile=_ReviewProfile.REAL_INFORMATIONAL, labels=labels,
                                     private_ids=private_ids, font_loader=font_loader, world=world)
-    return production, _equivalence(review, production, path)
+    proof = _equivalence(review, production, path)
+    if labels == PATRIMONY_LABELS:
+        # First qualify the original strict production/review pair. Then remove
+        # only the already-validated diagnostic group, from the active public
+        # Patrimony rendering. The historical/legacy export remains unchanged.
+        a, b = _parse(review), _parse(production)
+        for tree in (a, b):
+            footer = _at(tree, path)
+            footer.getparent().remove(footer)
+        production = ET.tostring(b, encoding="utf-8", xml_declaration=True) + b"\n"
+        b[0].text = a[0].text
+        b[1].text = a[1].text
+        aa, bb = ET.tostring(a, method="c14n"), ET.tostring(b, method="c14n")
+        if aa != bb:
+            raise ValueError("Unauthorized footer removal difference")
+        proof.update(production_svg_sha256=hashlib.sha256(production).hexdigest(),
+                     normalized_sha256=hashlib.sha256(aa).hexdigest(),
+                     allowed=["title", "description", "outlined_footer_removed"])
+    return production, proof

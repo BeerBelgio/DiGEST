@@ -1,12 +1,12 @@
 name: Patrimony Garden isolated qualification
 on:
   push:
-    branches: [echo/garden-readability]
+    branches: [echo/garden-readability, echo/shiny-cleanup-r3-s3-digest]
 permissions:
   contents: read
 jobs:
   qualify:
-    if: github.repository_id == '1472046653' && github.ref == 'refs/heads/echo/garden-readability' && github.run_attempt == 1
+    if: github.repository_id == '1472046653' && (github.ref == 'refs/heads/echo/garden-readability' || github.ref == 'refs/heads/echo/shiny-cleanup-r3-s3-digest') && github.run_attempt == 1
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
@@ -20,6 +20,13 @@ jobs:
           ref: 77c875405de2b47f72d37f95307cd5b71410cb10
           path: .patrimony-provider
           persist-credentials: false
+      - name: Exact source and frozen application manifests
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          sha256sum --strict -c SHA256SUMS.txt
+          (cd application && sha256sum --strict -c SHA256SUMS.txt)
+          (cd application/core && sha256sum --strict -c SHA256SUMS.txt)
       - name: Prepare Ubuntu renderer
         run: |
           python3 -m venv "$RUNNER_TEMP/review-venv"
@@ -59,6 +66,17 @@ jobs:
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=8538437101882ae66cd5785c15b00a922485f722' > "$RUNNER_TEMP/compact-snapshot.json"
           gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/BeerBelgio/contents/ABOUT-GARDEN.md?ref=77a04db1c8a584b86b7d52ad6d950537c8f7e2b7' > "$RUNNER_TEMP/compact.md"
           test "$(git hash-object "$RUNNER_TEMP/compact.md")" = 0cdea8d09456cc8fcfaa4f84e17995ae228b14e8
+          # Current public last-good / storage / manually edited three-row report.
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/contents/processed.json?ref=d61253aabf09d67de9c59218334dd906da131657' > "$RUNNER_TEMP/readable.json"
+          test "$(git hash-object "$RUNNER_TEMP/readable.json")" = 32fa9d3b1e00e3e46b22e8e568501486852ae5c0
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DiGEST/git/blobs/a103b1d7ca9966ad5c1ca6985f047ba96ed6ae10' > "$RUNNER_TEMP/readable.svg"
+          echo "45db2ddcec7739247ba07fe72f1f68357529a260cfc92673a2bf1c0953c922d1  $RUNNER_TEMP/readable.svg" | sha256sum -c -
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/checkpoint.json?ref=0e26e51a6c463e29319888af7e933e179a492ead' > "$RUNNER_TEMP/readable-state.json"
+          test "$(git hash-object "$RUNNER_TEMP/readable-state.json")" = c260c63c10b492ac746ad0c83d7f07eb84d56a2d
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/DataBrag/contents/snapshots/current.json?ref=0e26e51a6c463e29319888af7e933e179a492ead' > "$RUNNER_TEMP/readable-snapshot.json"
+          test "$(git hash-object "$RUNNER_TEMP/readable-snapshot.json")" = db648b9f52a4d8329f703b69859be3e8626b3c4a
+          gh api -H 'Accept: application/vnd.github.raw+json' 'repos/BeerBelgio/BeerBelgio/contents/ABOUT-GARDEN.md?ref=3b15901a94e4cd9aa6550daa25381e67b5473761' > "$RUNNER_TEMP/readable.md"
+          test "$(git hash-object "$RUNNER_TEMP/readable.md")" = dd16275b0142ed94257cbf7061b3005d43745444
       - name: Exercise pinned Intake and read back its stored R3 fixture
         working-directory: .patrimony-provider
         env:

@@ -32,6 +32,8 @@ def update_report(raw, doc, record):
     for key in LABELS:
         value = observation['metrics'][key] if key in GAUGES else doc['metrics'][key]['value']
         require(count(value), 'missing exact Garden count')
+        if key not in totals:
+            continue
         name = 'Lines of code' if key == 'LOC' else key.capitalize()
         total = format(totals[key], ',') if key in totals else '—'
         rows.append(f'| {name} | {value:,} | {total} |')
