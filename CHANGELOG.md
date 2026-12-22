@@ -100,3 +100,8 @@
 - Native owner publication: DataBrag #39 and DiGEST #30 integrated; independent owner control generation 1 installed at zero credit, existing COMMITS and RELEASES controls advanced to generation 9 without loss. DES ordinary relay and DiGEST owner relay enabled; first real native owner publication end-to-end remains NOT_RUN.
 - Root integrity manifest reconciled with the accepted R2 consumer in #30. No renderer, runtime, local application 0.14.0, frozen core 0.13.0, contracts or artwork changes in this editorial preparation.
 - Zero Intake [50056406574](https://github.com/BeerBelgio/DataBrag/actions/runs/50056406574) QUALIFIED / MILESTONES_QUALIFIED; DiGEST [50056969993](https://github.com/BeerBelgio/DiGEST/actions/runs/50056969993) REPLAY / SVG_NOOP. RELEASES 25 and snapshot/SVG preserved. No new credit, automatic release, periodic scheduler or FINAL status claimed. Historical XML/raster oracle remains BLOCKED / NOT_RUN. See [release record](docs/RELEASE-0.16.0.md).
+
+## 0.17.0 — Development Garden (22 Dec 2026; source pre-release preparation)
+- MC02 integration, coordinated SVG/report publication, readability and diagnostic-footer removal (#32–#35).
+- Last public render/publish verified; post-cleanup technical binding and next live readback remain a separate gate.
+- Local application 0.14.0 and frozen core 0.13.0 unchanged. See [release record](docs/RELEASE-0.17.0.md); no FINAL or new authorization.
