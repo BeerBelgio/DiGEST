@@ -1,0 +1,13 @@
+{
+  "version": "0.13.1-evolution-candidate.2",
+  "status": "CANDIDATE_NOT_RELEASE",
+  "base": "d0ac926449d7b5fc25cdcab097c3a8a0f8a5fb58",
+  "modules": {
+    "digest_session.py": "bbab60dd4059cf570514a96e7642f01449593912",
+    "digest_live.py": "b9de5a2410a7d13152560e83fce713af2ae3c4a7",
+    "digest_store.py": "339c4e3c268aadf0afcd3fa5cd00960a067d02ac",
+    "digest_origin.py": "9aec096cd029b922a6b5cfe2f0f125270e326a5e",
+    "digest_durable.py": "758ede8180fec772bfe11bc9bd32dbd2eb88fe5b",
+    "digest_recovery.py": "b0f07b0190765af3d0adcff4392f2c361f8bdefb"
+  }
+}

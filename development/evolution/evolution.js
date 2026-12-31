@@ -1,0 +1,46 @@
+'use strict';
+// Reuse original app.js state and API. No independent transaction logic.
+const ev=id=>document.getElementById(id);
+function evButton(label,fn,parent){const b=document.createElement('button');b.textContent=label;b.onclick=fn;parent.append(b);return b}
+function evPage(which){
+ const play=which==='play',lib=which==='library';
+ document.querySelector('.selector').hidden=!play;document.querySelector('.layout').hidden=!play;
+ ev('library').hidden=!lib;ev('ev-lab').hidden=which!=='centric';
+ for(const id of ['play','library','centric'])ev('ev-'+id).setAttribute('aria-current',String(id===which));
+}
+for(const id of ['play','library','centric'])ev('ev-'+id).onclick=()=>evPage(id);
+const toolbar=document.createElement('div');toolbar.className='toolbar';document.querySelector('.preview .head').after(toolbar);
+evButton('Fit',()=>document.querySelector('.preview .stage').classList.remove('native'),toolbar);
+evButton('1:1',()=>document.querySelector('.preview .stage').classList.add('native'),toolbar);
+const pinned=document.createElement('div');pinned.id='ev-pinned';pinned.className='stage';pinned.hidden=true;const pinImg=document.createElement('img');pinned.append(pinImg);document.querySelector('.preview .stage').after(pinned);
+let pinURL=null;
+evButton('Pin comparison',()=>{if(!candidate)return status('Render or open a confirmed representation first');if(pinURL)URL.revokeObjectURL(pinURL);pinURL=URL.createObjectURL(candidate.blob);pinImg.src=pinURL;pinned.hidden=false},toolbar);
+evButton('Clear comparison',()=>{pinned.hidden=true;if(pinURL)URL.revokeObjectURL(pinURL);pinURL=null;pinImg.removeAttribute('src')},toolbar);
+const libraryTools=document.createElement('div');libraryTools.className='toolbar';ev('library').append(libraryTools);
+evButton('Save configuration JSON',()=>{if(data&&preset)jsonDownload({dataset:data,preset},'digest-configuration.json')},libraryTools);
+const configFile=document.createElement('input');configFile.type='file';configFile.accept='.json';configFile.setAttribute('aria-label','Open draft configuration JSON');libraryTools.append(configFile);
+configFile.onchange=async()=>{try{if(work||busy)throw Error('Close work before importing a draft configuration');const f=configFile.files[0];if(!f||f.size>256*1024)throw Error('Configuration size');const x=JSON.parse(await f.text());if(!x.dataset||!x.preset)throw Error('Expected dataset and preset');setBusy(true);try{const r=await request('/api/plan',x);if(r.plan.status!=='READY')throw Error('Mapping HOLD');if(!window.confirm('Replace free draft?'))return;data=x.dataset;preset=x.preset;targets=catalog.find(r=>r.id===preset.renderer).targets;invalidate();draw();evPage('play');status('Configuration reopened as draft only')}finally{setBusy(false)}}catch(e){status(e.message)}finally{configFile.value=''}};
+async function evHash(bytes){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',bytes))).map(v=>v.toString(16).padStart(2,'0')).join('')}
+evButton('Export selected confirmed checkpoint',async()=>{try{if(!work||busy)throw Error('Open a confirmed work first');setBusy(true);try{const x=await request('/api/evolution/checkpoint',workArgs());const raw=Uint8Array.from(atob(x.archive),c=>c.charCodeAt(0));if(await evHash(raw)!==x.receipt.archive_sha256||raw.length!==x.receipt.bytes)throw Error('Checkpoint mismatch');download(new Blob([raw],{type:'application/json'}),work.name+'-r'+x.receipt.revision+'-archive.json');jsonDownload(x.receipt,work.name+'-checkpoint-receipt.json');status('Exact archive exported; no new revision')}finally{setBusy(false)}}catch(e){status(e.message)}},libraryTools);
+evButton('Compare current / previous',async()=>{try{if(!work||busy)throw Error('Open confirmed work');setBusy(true);try{const x=await request('/api/evolution/checkpoint',workArgs());if(!x.previous)throw Error('No previous retained revision');const b=Uint8Array.from(atob(x.previous.svg),c=>c.charCodeAt(0));if(await evHash(b)!==x.previous.receipt.svg_sha256)throw Error('Previous SVG mismatch');if(pinURL)URL.revokeObjectURL(pinURL);pinURL=URL.createObjectURL(new Blob([b],{type:'image/svg+xml'}));pinImg.src=pinURL;pinned.hidden=false;await showArtifact(x.current,true);evPage('play');status('Current and exact previous representation; no rerender')}finally{setBusy(false)}}catch(e){status(e.message)}},libraryTools);
+let lab=null,labResult=null,labURL=null,labPinned=null,labBusy=false,labEpoch=0,confirmedIds=[];
+function labStatus(s){ev('lab-status').textContent=s}
+function dirty(){labEpoch++;labResult=null;ev('lab-confirm').disabled=true;ev('lab-export').disabled=true;labStatus('Draft changed — render again')}
+function labFields(){
+ ev('lab-projects').replaceChildren();ev('lab-metrics').replaceChildren();ev('lab-n').value=lab.projects.length;
+ for(const p of lab.projects){const row=document.createElement('label');row.className='lab-row';const name=document.createElement('span');name.textContent=p.id;const s=document.createElement('select');for(const v of ['ACTIVE','COMPLETED','HOLD'])s.add(new Option(v,v));s.value=p.state;s.onchange=()=>{p.state=s.value;dirty()};row.append(name,s);ev('lab-projects').append(row)}
+ for(const [k,m] of Object.entries(lab.metrics)){const row=document.createElement('label');row.className='lab-row';const name=document.createElement('span');name.textContent=k+(m.mode==='BASELINE_ONLY'?' F (test)':'');const input=document.createElement('input');input.type='number';input.min=0;input.max=1000000000;input.step=1;input.value=m.value??'';input.disabled=k==='PROJECTS';input.oninput=()=>{m.value=input.value===''?null:Number(input.value);dirty()};row.append(name,input);ev('lab-metrics').append(row)}
+ ev('lab-render').disabled=false;ev('lab-input-export').disabled=false;
+}
+ev('lab-load').onclick=async()=>{try{if(labBusy)return;lab=await request('/api/evolution/reference',{});dirty();labFields()}catch(e){labStatus(e.message)}};
+ev('lab-size').onclick=()=>{if(!lab||labBusy)return;let n=Number(ev('lab-n').value);if(!Number.isInteger(n)||n<1||n>30)return labStatus('Count 1–30');while(lab.projects.length<n){let i=1;while(lab.projects.some(p=>p.id==='zz-workbench-'+i))i++;lab.projects.push({id:'zz-workbench-'+i,state:'ACTIVE',collaboration:null})}lab.projects=lab.projects.slice(0,n);lab.metrics.PROJECTS.value=n;dirty();labFields()};
+ev('lab-mode').onchange=dirty;ev('lab-correction').onchange=dirty;ev('lab-removal').onchange=dirty;
+ev('lab-render').onclick=async()=>{if(!lab||labBusy)return;const epoch=++labEpoch;labBusy=true;ev('lab-confirm').disabled=true;ev('lab-export').disabled=true;labStatus('Rendering…');try{const mode=ev('lab-mode').value;const r=await request('/api/evolution/render',{input:lab,mode,correction:ev('lab-correction').checked,verified_removals:ev('lab-removal').checked?confirmedIds.filter(k=>!lab.projects.some(p=>p.id===k)):[]});if(epoch!==labEpoch)return;labResult=null;labStatus(r.status+(r.reason?' / '+r.reason:''));if(r.status!=='READY')return;const b=Uint8Array.from(atob(r.svg),c=>c.charCodeAt(0));if(b.length!==r.bytes||await evHash(b)!==r.svg_sha256)throw Error('SVG mismatch');if(epoch!==labEpoch)return;if(labURL)URL.revokeObjectURL(labURL);labURL=URL.createObjectURL(new Blob([b],{type:'image/svg+xml'}));ev('lab-image').src=labURL;ev('lab-image').hidden=false;labResult=r;ev('lab-export').disabled=false;ev('lab-confirm').disabled=!r.preview_id;ev('lab-proof').textContent=JSON.stringify({state:r.state,occupancy:r.occupancy,morphology:r.morphology},null,2)}catch(e){labStatus(e.message)}finally{labBusy=false}};
+ev('lab-confirm').onclick=async()=>{if(labBusy||!labResult?.preview_id||!window.confirm('Confirm B state in this session only?'))return;labBusy=true;const result=labResult;try{const r=await request('/api/evolution/confirm',{preview_id:result.preview_id,svg_sha256:result.svg_sha256});confirmedIds=result.state.order.slice();ev('lab-confirm').disabled=true;labStatus(r.status+' / R'+r.revision)}catch(e){labStatus(e.message)}finally{labBusy=false}};
+ev('lab-reset').onclick=async()=>{if(labBusy||!window.confirm('Discard session B memory?'))return;try{await request('/api/evolution/reset',{confirm:true});confirmedIds=[];dirty();labStatus('B reset; no durable archive affected')}catch(e){labStatus(e.message)}};
+ev('lab-fit').onclick=()=>ev('lab-stage').classList.remove('native');ev('lab-native').onclick=()=>ev('lab-stage').classList.add('native');
+ev('lab-pin').onclick=()=>{if(!labResult)return;if(labPinned)URL.revokeObjectURL(labPinned);labPinned=URL.createObjectURL(new Blob([Uint8Array.from(atob(labResult.svg),c=>c.charCodeAt(0))],{type:'image/svg+xml'}));ev('lab-other').src=labPinned;ev('lab-compare').hidden=false};
+ev('lab-export').onclick=()=>{if(labResult)download(new Blob([Uint8Array.from(atob(labResult.svg),c=>c.charCodeAt(0))],{type:'image/svg+xml'}),'centric-test.svg')};
+ev('lab-input-export').onclick=()=>{if(lab)jsonDownload(lab,'centric-test-input.json')};
+ev('lab-import').onchange=async e=>{try{if(labBusy)return;const f=e.target.files[0];if(!f||f.size>256*1024)throw Error('Input size');const x=JSON.parse(await f.text());if(x.kind!=='DERIVED_TEST_NOT_LIVE'||!Array.isArray(x.projects)||!x.metrics)throw Error('Derived input required');lab=x;dirty();labFields()}catch(err){labStatus(err.message)}finally{e.target.value=''}};
+evPage('play');
